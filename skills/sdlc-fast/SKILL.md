@@ -79,8 +79,8 @@ The language references are for the agents. Your part is to check that each file
 | 2 Design | `design.md` and the architect's report, or the driver's dated design note (see [Phase 2](#phase-2--design)); or "no change" |
 | 3 Plan | The Lanes table in the iteration file, and a Plan section in each lane file |
 | 4 Build (per lane) | The engineer's report, the Build section of the lane file, and the lane's round commit |
-| 5 Verify (per lane) | A report from each verifying agent for every round, and a row per round in the lane's Verify section |
-| 6 Integrate | Each lane's completeness table, the merged commits, the full-suite and scanner results in the Integrate section, and the criteria table in `state.md` |
+| 5 Verify (per lane) | A report from each verifying agent for every round, a row per round in the lane's Verify section, and a tests commit for every round that added tests |
+| 6 Integrate | Each lane's completeness table, the merged commits, the full-suite and scanner results in the Integrate section, a commit and a reviewer delta report for any fix made after the merge, and the criteria table in `state.md` |
 | 7 Retro | The Retro section with its `DECISION`, and the Timing table filled in |
 
 **4. Count before committing and before releasing.** Each lane has a completeness check before it is merged, and [Release](#release) has one for the whole branch. Numbers that don't match send you back to the phase that owes the work.
@@ -102,18 +102,18 @@ The language references are for the agents. Your part is to check that each file
 | `--patterns <path>` | The file holding the user's implementation patterns. Default: the one found in Step 0, else `docs/patterns.md`. |
 | `--models <role>=<model>,…` | Override a role's model, e.g. `--models architect=fable,verifier=opus`. Roles: `architect`, `engineer`, `reviewer`, `tester`, `verifier`, `final-reviewer`, `security-reviewer`, `skeptic`. Values: `sonnet`, `opus`, `fable`. See [Models](#models). |
 
-**Resume.** If `<dir>/state.md` exists, read it and continue from the phase and iteration it records, lane by lane. Don't restart a phase whose artifact is already approved. Check that each open lane's worktree still exists (`git worktree list`); if one is gone, its uncommitted work is lost, so re-plan that slice.
+**Resume.** If `<dir>/state.md` exists, read it and continue from the phase and iteration it records, lane by lane. Don't restart a phase whose artifact is already approved. Check that each open lane's worktree still exists (`git worktree list`); if one is gone, its uncommitted work is lost, so re-plan that slice. Agents from an earlier session can't be continued. Where a lane was in the middle of a phase, run `git status` in its checkout, because work that was never committed is still there. Then launch a fresh agent in that role with the lane file, the reports already on disk and, for an engineer, the uncommitted changes to finish or discard. A fresh reviewer or tester in a delta round is given its predecessor's report in place of its memory.
 
 **Otherwise set up:**
 
 1. **Branch.** If on the default branch, create `sdlc/<slug>`. If the working tree already has uncommitted changes, ask whether they belong to this work; never sweep someone's unrelated changes into your commits.
-2. **Checks.** Find the project's test, lint, format, typecheck, build and coverage commands (`CLAUDE.md`, package manifests, `Makefile`, CI config). Record them in `state.md`. Also record how to run **part** of the suite: by path or package (`pytest tests/orders`, `go test ./orders/...`, `cargo test -p orders`), and by related files where the runner supports it (`jest --findRelatedTests <files>`, `vitest related <files>`). This is the **targeted test command** that verify uses. Note how long the full suite takes, if CI or a recent run says. If the project has no checks, setting them up becomes the first backlog item, because the loop can't verify anything without them.
+2. **Checks.** Find the project's test, lint, format, typecheck, build and coverage commands (`CLAUDE.md`, package manifests, `Makefile`, CI config). Record them in `state.md`. Also record how to run **part** of the suite: by path or package (`pytest tests/orders`, `go test ./orders/...`, `cargo test -p orders`), and by related files where the runner supports it (`jest --findRelatedTests <files>`, `vitest related <files>`). This is the **targeted test command** that verify uses. Then run the full suite once on the base commit, and record how long it took and every test that fails or is flaky before this work starts. That is the **test baseline**: a failure in it is never a lane's fault, and each one goes in the backlog once as optional. If the suite takes longer than about 15 minutes and CI has a result for this commit, record that result instead of running it. If the project has no checks, setting them up becomes the first backlog item, because the loop can't verify anything without them.
 3. **Lanes.** Decide whether checks can run in two git worktrees at the same time. They can't if the tests use a fixed port, a shared local database or queue, or a build or cache directory outside the tree that two runs would overwrite. Record `parallel-safe: yes | no (<reason>)`. Record the **worktree setup command**, which is whatever a fresh checkout needs before checks run (`npm ci`, `uv sync`, copying a `.env` from the main checkout), or `none`. Record the worktree root `<repo parent>/<repo name>.worktrees/`. It sits outside the repo so test runners and linters in the main checkout don't pick the lanes up. If not parallel-safe, lanes default to 1 unless the user says otherwise.
 4. **Scanners.** Look for security tooling the project already uses or has installed: a dependency audit (`npm audit`, `pip-audit`, `cargo audit`, `govulncheck`), a secret scanner (`gitleaks`, `trufflehog`), and static analysis (`semgrep`, `bandit`, CodeQL, security lint rules). Record the commands in `state.md` and run each once now to record a baseline of existing findings, so later runs can tell what this work introduced. Don't install new tools without asking. Where a category has no tool, record `none` and say so in the report, so nobody assumes it was checked.
 5. **Languages.** Identify the languages this work will touch, from the manifests and the files in scope. Record each in `state.md` with its reference file in `references/languages/`, if there is one, and the formatter and linter the project uses for it. If a language has neither configured, add an optional backlog item proposing them; don't add tools or rules without the user's approval.
 6. **Patterns.** Find where the user's implementation patterns are written: `--patterns`, else `docs/patterns.md`, else a patterns or conventions section in `CLAUDE.md`, `CONTRIBUTING.md` or an architecture doc. Record the path. Finding nothing is normal: record `docs/patterns.md` as where they will go, and create it when the first pattern is captured (see [Standards](#standards)).
 7. **Roles.** Resolve each role to an agent type and a model (see [Roles](#roles)), applying `--models`, and record the mapping.
-8. **Create the work directory.** Read [references/templates.md](references/templates.md) in full, then create each file from its template. Start the Timing log in `state.md` with the current time.
+8. **Create the work directory.** Read [references/templates.md](references/templates.md) in full, then create each file from its template. Start the Timing log in `state.md` with the current time. Unless the work directory is outside the repo, add it to `.git/info/exclude`. That file applies in every worktree and changes nothing tracked, so the artifacts never show in `git status` and can't be swept into a commit. The [Release](#release) gate asks whether to commit them.
 9. **Tell the user** in two or three lines what will happen: the phases, the lanes, where artifacts go, that each passing iteration is committed locally on the branch, and that nothing is pushed without their go-ahead.
 
 ```
@@ -131,7 +131,7 @@ The language references are for the agents. Your part is to check that each file
 
 Update `state.md` every time a lane's phase changes. It is what makes the run resumable.
 
-The patterns file is the exception to "everything in the work directory": it lives in the project (default `docs/patterns.md`), because it outlasts this piece of work and the next run should find it.
+The patterns file is the exception to "everything in the work directory": it lives in the project (default `docs/patterns.md`), because it outlasts this piece of work and the next run should find it. Commit it on `sdlc/<slug>` in a commit of its own whenever it changes (`<slug>: patterns — PAT-2 added`), before the next lanes are created, so the lanes and the PR carry it.
 
 ## Roles
 
@@ -258,7 +258,7 @@ Write the iteration file with its Lanes table, and one lane file per lane with t
 **Set up each lane:**
 
 - **One lane:** work in the main checkout on the `sdlc/<slug>` branch.
-- **Several lanes:** for each one, `git worktree add -b sdlc/<slug>-<NNx> <worktree root>/<slug>-<NNx> sdlc/<slug>`, then run the worktree setup command in it. Every agent in that lane is told to work only in that path.
+- **Several lanes:** each lane letter has one worktree for the whole run, `<worktree root>/<slug>-<x>`, and a new branch each iteration. If the letter has no worktree yet: `git worktree add -b sdlc/<slug>-<NNx> <worktree root>/<slug>-<x> sdlc/<slug>`, then run the worktree setup command in it. Otherwise reuse it: check that `git status` there is clean, run `git switch -c sdlc/<slug>-<NNx> sdlc/<slug>`, and rerun the setup command only if a manifest or lockfile changed since the lane's last base (`git diff --name-only <last base> sdlc/<slug>`). Reinstalling dependencies in every lane, every iteration, is time this skill doesn't need to spend. Every agent in that lane is told to work only in that path.
 
 Record each lane's **base commit** (the `sdlc/<slug>` head it started from) in its lane file.
 
@@ -266,22 +266,24 @@ Record each lane's **base commit** (the `sdlc/<slug>` head it started from) in i
 
 Launch each lane's engineer with paths to `requirements.md`, `design.md`, the lane file, the patterns file and the language references, the lane's working path, the check commands, and the targeted test command. Ask it to read the exemplars before writing, implement only this slice, write unit tests for its own code, run the formatter, linter, typecheck and the targeted tests for the code it changed, and finish with a summary, the changed files, one line per pattern the plan lists, and the check output. It doesn't run the full suite; Integrate does.
 
-When its report passes the contract check, fill in the Build section of the lane file. Leave out the engineer's account of how the code works, because the reviewer and tester read that file. Then make a **round commit** in the lane's checkout, staging only the files the engineer reported: `<slug> it NNx r1 (wip)`. Round commits give each later round a precise diff, and they are squashed into one commit at Integrate.
+When its report passes the contract check, run `git status --porcelain` in the lane's checkout and compare it with the report's `CHANGED FILES`. A file changed but not reported, or reported but not changed, goes back to the engineer as a send-back: the reviewer reads only what is committed, so an unreported file would never be reviewed. Then fill in the Build section of the lane file. Leave out the engineer's account of how the code works, because the reviewer and tester read that file. Then make a **round commit** in the lane's checkout, staging only the files the engineer reported: `<slug> it NNx r1 (wip)`. Round commits give each later round a precise diff, and they are squashed into one commit at Integrate.
 
 If the engineer reports that the slice can't be built as designed, don't push it to improvise. That is a routing event (see below).
 
 ## Phase 5 — Verify
 
-Each lane is verified on its own, as soon as its build is done. The diff under review is `git diff <lane base>..HEAD` in the lane's checkout, plus any untracked files.
+Each lane is verified on its own, as soon as its build is done. The diff under review is `git diff <lane base>..<round commit>` in the lane's checkout: the engineer's committed work, named by commit and not by `HEAD`. The tester writes test files in the same checkout while the reviewer reads, and its tests commit moves `HEAD`, so the reviewer ignores anything uncommitted and anything after that commit.
 
 **Full verify** (the default): launch the reviewer and the tester in **one message**, each with fresh context.
 
 - **Reviewer:** the requirements, design and lane plan paths, the patterns file and language references, the changed-file list, and the diff command. It reviews correctness, the slice's security against the threat model, every pattern the plan lists, and the language reference's bug sources and security pitfalls. It walks every branch, input boundary and external call in the changed code. Returns `VERDICT: APPROVED | CHANGES_REQUESTED` with findings marked BLOCKER, MAJOR or MINOR, and an `UNTESTED CASES` list.
-- **Tester:** the requirements and lane plan paths, the language references, the targeted test command and the changed-file list. It reads the existing tests for the changed code first, including the engineer's, and adds tests **only for cases no existing test covers**: each criterion's main case, boundary and failure case, each listed invariant with no test yet, and the cases the implementation introduces. A `[security]` criterion is tested by making the attacker's request and asserting it is refused. It runs the **targeted** tests (the changed code's tests and its own new ones), not the full suite. Returns `RESULT: PASS | FAIL` with one row per criterion and invariant.
+- **Tester:** the requirements and lane plan paths, `design.md` for its Contracts and Threat model sections only, the language references, the targeted test command and the changed-file list. It reads the existing tests for the changed code first, including the engineer's, and adds tests **only for cases no existing test covers**: each criterion's main case, boundary and failure case, each listed invariant with no test yet, and the cases the implementation introduces. A `[security]` criterion is tested by making the attacker's request and asserting it is refused. It runs the **targeted** tests (the changed code's tests and its own new ones), not the full suite. Returns `RESULT: PASS | FAIL` with one row per criterion and invariant.
 
 Expected results come from the requirements and design, never from what the code happens to do. When neither says what should happen, the case is `UNSPECIFIED`: the tester reports it with the code's current behavior instead of asserting it is right.
 
 Don't give either of them the engineer's summary or its report path.
+
+When the tester returns, run `git status --porcelain` in the lane's checkout. It may have added and edited test files only: restore anything else (`git restore <file>`, or delete a new file that isn't a test), note it in the lane file, and send the tester back with the list. Then commit its test files in the lane's checkout: `<slug> it NNx r1 tests (wip)`. Without that commit the tests are left behind when the lane is squashed and merged. Do the same after every later round, and for the verifier under light verify.
 
 ### Light verify
 
@@ -292,7 +294,7 @@ A lane qualifies when **all** of these hold, decided at Plan and written in the 
 - no change to a contract other code depends on, the data model, or a dependency;
 - every pattern it applies already has a confirmed exemplar.
 
-Then one **verifier** (sonnet) does both jobs: it reviews the diff and adds and runs the missing tests, with the combined output contract in [references/roles.md](references/roles.md). If the actual diff turns out larger, or touches something on the list above, the lane goes to full verify instead. If the verifier reports a BLOCKER, or any finding that starts `security:`, the lane's next round is a full verify.
+Then one **verifier** (sonnet) does both jobs: it reviews the diff and adds and runs the missing tests, with the combined output contract in [references/roles.md](references/roles.md). After Build, check the real diff (`git diff --stat <lane base>..HEAD`): if it is larger, or touches something on the list above, the lane goes to full verify instead. If the verifier reports a BLOCKER, or any finding that starts `security:`, the lane's next round is a full verify.
 
 With `--verify full`, no lane uses light verify.
 
@@ -305,14 +307,14 @@ With `--verify full`, no lane uses light verify.
 - **MINOR findings** never go to the engineer and never hold the lane. Copy each to `backlog.md` as an optional follow-up, with its report and ID.
 - **Flaky tests** follow the [flaky tests](#flaky-tests) rule, not the fix list.
 
-**Otherwise** merge the BLOCKER and MAJOR findings and the failing tests into one numbered list, copied from the reports, and send it verbatim to the same engineer. Ask for a reply per item: `[#n] fixed: <how>` or `[#n] disputed: <reason>`. Make a round commit for the fix, then run a delta round.
+**Otherwise** merge the BLOCKER and MAJOR findings and the failing tests into one numbered list, copied from the reports, and send it verbatim to the same engineer. Ask for a reply per item: `[#n] fixed: <how>` or `[#n] disputed: <reason>`. Before sending it, record the lane's head as the **fix base**. Make a round commit for the fix, then run a delta round.
 
 ### Fix rounds are delta rounds
 
 A fix round changes a small part of a slice that has already been read and tested, so the second look is only at that part:
 
-- **Reviewer:** continue the same reviewer. It gets the open findings, the engineer's replies, and the **fix diff** (`git diff <previous round commit>..HEAD`). It confirms each finding resolved or not, and reports new findings only in the fix diff or in code the fix diff's changes affect (callers of a changed function, a changed contract's users). It doesn't re-review the untouched rest of the slice.
-- **Tester:** continue the same tester. It re-runs the tests that failed, the tests related to the files in the fix diff, and writes tests for the reviewer's untested cases. Not the whole targeted set again, and not the full suite.
+- **Reviewer:** continue the same reviewer. It gets the open findings, the engineer's replies, and the **fix diff** (`git diff <fix base>..<fix commit>`: from the lane's head before the fix, the tests commit included, to the fix's round commit). It confirms each finding resolved or not, and reports new findings only in the fix diff or in code the fix diff's changes affect (callers of a changed function, a changed contract's users). It doesn't re-review the untouched rest of the slice.
+- **Tester:** continue the same tester. It re-runs the tests that failed, the tests related to the files in the fix diff, and writes tests for the reviewer's untested cases. Not the whole targeted set again, and not the full suite. Check its files and commit its tests as after round 1.
 - **Verifier** (light verify): both of the above, as one agent.
 
 Allow **3 fix rounds** per lane. If an item is still open after two, the third goes to a stronger engineer (see [Models](#models)). Pass a disputed item back to whoever raised it, with the engineer's reasoning; it is withdrawn or restated with evidence. An item disputed twice is no longer a code problem, so route it.
@@ -343,8 +345,8 @@ Lanes are merged one at a time, in lane order, and the full suite runs once on t
 **Once every lane in the iteration is merged** (or routed back):
 
 4. **Full suite once.** Run every check on `sdlc/<slug>`: the whole suite plus the formatter, linter, typecheck and build. Record the commit it ran on. This is the run that catches one slice breaking another.
-5. **If it fails,** find the lane that caused it from the failing tests and the files each lane changed. Send the failure to that lane's engineer (continue it, and tell it to work in the main checkout now). After the fix, rerun the failing tests and the targeted tests for the fix, then the full suite once more. A failure no lane explains goes to a fresh engineer with all lane files.
-6. **Clean up.** Remove the merged lanes' worktrees and branches (`git worktree remove`, `git branch -D sdlc/<slug>-<NNx>`). Keep a lane that was routed back until the next iteration picks it up.
+5. **If it fails,** set aside the failures that are in the test baseline. For the rest, find the lane that caused each one from the failing tests and the files each lane changed. Send the failure to that lane's engineer (continue it, and tell it to work in the main checkout now). After the fix, check the changed files as after any engineer run and commit the fix on `sdlc/<slug>` as a commit of its own (`<slug>: iteration 2 — fix <what> after merge`). Continue that lane's reviewer (or verifier) for a delta round on that commit; a BLOCKER or MAJOR goes back to the engineer. Then rerun the failing tests and the targeted tests for the fix, and the full suite once more. A failure no lane explains goes to a fresh engineer with all lane files.
+6. **Clean up.** In each merged lane's worktree run `git switch --detach`, then delete the lane's branch (`git branch -D sdlc/<slug>-<NNx>`). Keep the worktree: the next iteration reuses it, with its installed dependencies and build cache. A lane that was routed back keeps its branch too, until the next iteration picks it up.
 7. **Update the criteria table** in `state.md`: a criterion or invariant is **verified** only with a passing test or check named beside it, from the full-suite run.
 8. **Exemplars.** If a slice produced the first exemplar of a pattern, show the user the file and ask whether it is the pattern as they meant it. Under `--auto`, leave it provisional and list it in the report.
 
@@ -378,8 +380,8 @@ Give the user a one-line status after each iteration, e.g. `Iteration 2 (3 lanes
 3. **Full checks and scanners.** If `sdlc/<slug>` is still at the commit the last Integrate ran the full suite on, and that run passed, reuse its result and name the commit. Otherwise run them once.
 4. **Findings re-enter the loop.** Confirmed and plausible BLOCKERs, and MAJOR findings, become backlog items and you run another iteration. **MINOR findings don't**: they go in `release.md` under follow-ups, and get an iteration only if the user asks for one.
 5. **Completeness check.** When no BLOCKER or MAJOR remains, fill in the Completeness table of the [report](#report), counting from the files. A shortfall is a backlog item and another iteration, not a note in `release.md`.
-6. When clean, write `release.md`: what changed, the criteria table with the test that verifies each one, the security summary, design decisions worth a reviewer's attention, known limits, and follow-ups (MINORs, quarantined flaky tests).
-7. **Gate:** show the summary and ask before pushing or opening a PR. These publish on the user's behalf, so `--auto` doesn't cover them.
+6. When clean, write `release.md`: what changed, the criteria table with the test that verifies each one, the security summary, design decisions worth a reviewer's attention, known limits, and follow-ups (MINORs, quarantined flaky tests). Remove the lane worktrees (`git worktree remove`); an iteration after the PR creates them again.
+7. **Gate:** show the summary and ask before pushing or opening a PR. These publish on the user's behalf, so `--auto` doesn't cover them. In the same question, ask whether to commit the work directory to the branch, since some teams keep the requirements and design with the code. On a yes, remove its line from `.git/info/exclude` and commit it; under `--auto`, leave it uncommitted.
 8. **After the PR**, CI failures and review comments are feedback like any other: add them to the backlog and run another iteration. The loop ends when the user says the work is done.
 
 ## Timing
@@ -410,7 +412,7 @@ The report's Time section totals these across the run.
 | Security finding that needs a boundary or check the design doesn't have | Design, to update the threat model; add or fix the `[security]` criterion, then re-plan |
 | Edge case the requirements and design don't cover (`UNSPECIFIED`) | Requirements; once settled it becomes a criterion or invariant |
 | Merge conflict between lanes outside a registration point | The later lane's engineer, to rebase; then a delta round. Note in the retro that the lanes weren't independent |
-| Full suite fails after merging | The lane whose changes caused it (Phase 6 step 5) |
+| Full suite fails after merging | The lane whose changes caused it (Phase 6 step 5); a failure in the test baseline goes to the backlog as optional |
 | Regression in an earlier iteration's slice | Build, with that iteration's lane file as context |
 | CI failure or PR comment after release | Backlog, next iteration |
 

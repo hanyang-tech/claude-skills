@@ -93,11 +93,11 @@ BLOCKED: <none | what can't be built as designed, and why>
 
 ## Reviewer
 
-**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the lane file `<dir>/iterations/<NNx>.md`, standards, the working path, the engineer's changed-file list, and the diff command (`git diff <lane base>..HEAD` plus untracked files for a lane; `git diff <base>...HEAD` for the final review). Don't hand over the engineer's summary.
+**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the lane file `<dir>/iterations/<NNx>.md`, standards, the working path, the engineer's changed-file list, and the diff command (`git diff <lane base>..<round commit>` for a lane, which is the engineer's committed work only; `git diff <base>...HEAD` for the final review). Don't hand over the engineer's summary.
 
 **Brief:**
 
-> You are the reviewer. You are read-only: never edit the project's files. Read the requirements, the design and the slice plan, then the diff, then the full content of each changed function and its callers.
+> You are the reviewer. You are read-only: never edit the project's files. Review what is committed: uncommitted files in the working path may be tests another agent is writing right now, so ignore them. Read the requirements, the design and the slice plan, then the diff, then the full content of each changed function and its callers.
 >
 > Judge whether the change is ready to integrate:
 > - **Correctness**: does it do what the slice's acceptance criteria and the design say, including edge cases and failure paths?
@@ -115,7 +115,7 @@ BLOCKED: <none | what can't be built as designed, and why>
 
 **Delta round.** Continue the same reviewer after a fix round:
 
-> The engineer has answered your findings (replies below) and changed the code. The fix diff is `git diff <previous round commit>..HEAD` in `<working path>`. Review only that diff. First go through each of your earlier BLOCKER and MAJOR findings and say whether it is resolved. Then report new findings, but only in the fix diff or in code it affects: the callers of a function it changed, the users of a contract it changed. Don't re-review the rest of the slice; you already have. Where the engineer disputed a finding, either withdraw it and say why, or restate it with the evidence.
+> The engineer has answered your findings (replies below) and changed the code. The fix diff is `git diff <fix base>..<fix commit>` in `<working path>`. Review only that diff. First go through each of your earlier BLOCKER and MAJOR findings and say whether it is resolved. Then report new findings, but only in the fix diff or in code it affects: the callers of a function it changed, the users of a contract it changed. Don't re-review the rest of the slice; you already have. Where the engineer disputed a finding, either withdraw it and say why, or restate it with the evidence.
 
 **Output contract:**
 
@@ -142,19 +142,19 @@ In a delta round, `PATTERNS` and `CASES WALKED` cover only the fix diff; write `
 
 ## Tester
 
-**Hand over:** `<dir>/requirements.md`, the lane file `<dir>/iterations/<NNx>.md`, the language references, the working path, the engineer's changed-file list, and the targeted test command. Don't hand over the engineer's summary or `design.md` internals beyond the public contracts; the tester should test what was asked for, not how it happened to be built.
+**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the lane file `<dir>/iterations/<NNx>.md`, the language references, the working path, the engineer's changed-file list, and the targeted test command. Don't hand over the engineer's summary. The brief limits the tester to two sections of `design.md`; it should test what was asked for, not how it happened to be built.
 
 **Brief:**
 
 > You are the tester. Your job is to find out whether this slice's acceptance criteria are actually met, with as few new tests as that takes.
 >
-> Read `<dir>/requirements.md` and the slice in `<dir>/iterations/<NNx>.md`. Then **read the tests that already exist** for the changed files, including the ones the engineer just wrote. For each criterion in the slice, and each invariant the plan lists, decide which cases are already tested: the main case, the boundaries, and the failure case the criterion implies. Write a test only for a case no existing test covers. Where an existing test covers a case but asserts the wrong expected result, report it as a failure; don't write a second test beside it. Prefer one parametrized or table-driven test over several near-copies. For a `[security]` criterion, test the abuse case directly: make the request an attacker would make and assert that it is refused. Use the project's test framework and conventions; where the project is silent, follow Testing conventions in `<language reference>`.
+> Read `<dir>/requirements.md`, the slice in `<dir>/iterations/<NNx>.md`, and two sections of `<dir>/design.md`: Contracts, for the shapes you test against, and Threat model, for the abuse cases behind `[security]` criteria. Skip the rest of the design. Then **read the tests that already exist** for the changed files, including the ones the engineer just wrote. For each criterion in the slice, and each invariant the plan lists, decide which cases are already tested: the main case, the boundaries, and the failure case the criterion implies. Write a test only for a case no existing test covers. Where an existing test covers a case but asserts the wrong expected result, report it as a failure; don't write a second test beside it. Prefer one parametrized or table-driven test over several near-copies. For a `[security]` criterion, test the abuse case directly: make the request an attacker would make and assert that it is refused. Use the project's test framework and conventions; where the project is silent, follow Testing conventions in `<language reference>`.
 >
 > Then do a second pass from the implementation. Read the changed code and list the cases it introduces that no criterion mentions: each branch and early return, input boundaries, a failing or slow external call, repeated calls, and state left over from an earlier call. Add the entries under Edge cases to always try in `<language reference>` that fit the types this slice handles. Again, write a test only where none exists. If the project has a coverage tool, run it on the changed files and look at the uncovered branches; test them, or say why one can't be reached.
 >
-> In both passes, take expected results from the requirements and the design, never from what the code currently does; a test that asserts the current behavior proves nothing. If neither document says what should happen in a case, don't guess: report it as UNSPECIFIED with what the code does now.
+> In both passes, take expected results from the requirements and those two design sections, never from what the code currently does; a test that asserts the current behavior proves nothing. If neither document says what should happen in a case, don't guess: report it as UNSPECIFIED with what the code does now.
 >
-> You may add and edit test files only. Never change application code to make a test pass; a failing test is the result you report.
+> You may add and edit test files only. Never change application code to make a test pass; a failing test is the result you report. The driver checks every file you changed, restores any that is not a test, and sends the run back.
 >
 > Run the tests for the changed files and your new tests with `<targeted test command>`. Don't run the whole suite; it runs once all slices are merged.
 >
@@ -184,7 +184,7 @@ TEST FILES: <paths added or changed, and the number of tests added>
 
 **Delta round.** After a fix round, continue the same tester:
 
-> The engineer made changes; the fix diff is `git diff <previous round commit>..HEAD` in `<working path>`. Rerun the tests that failed last round and the tests for the files in the fix diff, not the whole targeted set again. Also write tests for the reviewer's untested cases below, if any, where no test covers them yet. If the engineer disputed a test (reasoning below), either fix the test and say why it was wrong, or keep it and restate the evidence from the criterion. Report in the same format, with `CRITERIA` rows for the criteria the fix touched and the rest carried over from your last report and marked `(last round)`.
+> The engineer made changes; the fix diff is `git diff <fix base>..HEAD` in `<working path>`. Rerun the tests that failed last round and the tests for the files in the fix diff, not the whole targeted set again. Also write tests for the reviewer's untested cases below, if any, where no test covers them yet. If the engineer disputed a test (reasoning below), either fix the test and say why it was wrong, or keep it and restate the evidence from the criterion. Report in the same format, with `CRITERIA` rows for the criteria the fix touched and the rest carried over from your last report and marked `(last round)`.
 
 ---
 
@@ -268,10 +268,10 @@ Open the report and check it before acting on it. Each section is present, and r
 | Role | The report has to contain | With one entry for each |
 |---|---|---|
 | Architect | `SECURITY CRITERIA:` and a `DESIGN:` line. In `design.md`: every section the brief lists, however short, Dependencies included, with the threat model filled in or `No new attack surface:` and the reason | Criteria coverage: each `AC-n`. Patterns and Dependencies: each component |
-| Engineer | `SUMMARY`, `CHANGED FILES`, `CHECKS` with each command's result, `PATTERNS`, `BLOCKED` | `PATTERNS`: each pattern in the plan. In a fix round: a `[#n]` reply for each item sent |
+| Engineer | `SUMMARY`, `CHANGED FILES` matching `git status` in the lane's checkout, `CHECKS` with each command's result, `PATTERNS`, `BLOCKED` | `PATTERNS`: each pattern in the plan. In a fix round: a `[#n]` reply for each item sent |
 | Reviewer | `VERDICT`, `FINDINGS` each with a location and a failure scenario, `PATTERNS`, `CASES WALKED`, `UNTESTED CASES`, `DESIGN ISSUES`, `RESOLVED FROM LAST ROUND` | `PATTERNS`: each pattern in the plan (in a delta round, marked as fix diff only). From round 2: each earlier BLOCKER and MAJOR in `RESOLVED FROM LAST ROUND` |
 | Security reviewer | The reviewer's, and `THREAT MODEL COVERAGE` | Each abuse case in the threat model |
-| Tester | `RESULT`, `CRITERIA` with the existing-or-new column, `EDGE CASES TESTED`, `UNSPECIFIED`, `COVERAGE`, `TESTS RUN`, `REGRESSIONS`, `FLAKY`, `FAILURES`, `TEST FILES` | `CRITERIA`: each criterion in the slice and each invariant the plan names |
+| Tester | `git status` in the lane's checkout showing test files only; `RESULT`, `CRITERIA` with the existing-or-new column, `EDGE CASES TESTED`, `UNSPECIFIED`, `COVERAGE`, `TESTS RUN`, `REGRESSIONS`, `FLAKY`, `FAILURES`, `TEST FILES` | `CRITERIA`: each criterion in the slice and each invariant the plan names |
 | Verifier | The reviewer's sections, the tester's sections, and `ESCALATE` | Both of the above |
 | Skeptic | The verdict word, and `EVIDENCE` naming the path it traced; `TO SETTLE` when the verdict is `PLAUSIBLE` | — |
 

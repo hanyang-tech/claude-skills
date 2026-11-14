@@ -58,10 +58,10 @@ Pick sdlc-loop for the plainest process, one slice at a time. Pick sdlc-fast whe
 
 1. **Requirements** - numbered acceptance criteria and invariants, each testable. Gate: you approve.
 2. **Design** - the architect writes the design, threat model, patterns per component and the dependencies between components. Abuse cases become `[security]` criteria.
-3. **Plan** - choose independent slices as lanes, set up a worktree per lane.
-4. **Build** - one engineer per lane, followed by a round commit.
-5. **Verify** - full verify (reviewer and tester) or light verify (one verifier) per lane, as soon as its build finishes. Up to 3 fix rounds per lane.
-6. **Integrate** - per lane: checks, scanners, completeness count, squash and merge. Then the full suite once on the merged result.
+3. **Plan** - choose independent slices as lanes. Each lane letter keeps one worktree for the whole run, so dependencies are installed once.
+4. **Build** - one engineer per lane. Its changed-file list is checked against `git status`, then the work is committed as a round commit.
+5. **Verify** - full verify (reviewer and tester) or light verify (one verifier) per lane, as soon as its build finishes. The reviewer reads committed work only. The tester may change test files only, and its tests are committed after each round. Up to 3 fix rounds per lane.
+6. **Integrate** - per lane: checks, scanners, completeness count, squash and merge. Then the full suite once on the merged result. A fix made after the merge gets its own commit and a reviewer pass.
 7. **Retro** - delivered, learned, time, queued, and a `CONTINUE`, `RELEASE` or `ASK` decision.
 
 Release runs a final review and a security pass on the whole branch, then a skeptic per BLOCKER. It reuses the last full-suite result if the branch hasn't moved since.
@@ -80,7 +80,10 @@ Models and patterns work as in sdlc-loop: `opus` for judgment, `sonnet` for volu
 ## Safety
 
 - Nothing is pushed and no PR is opened without your go-ahead. `--auto` does not cover this.
-- Lane worktrees live outside the repo, in `<repo parent>/<repo name>.worktrees/`, and are removed after merge.
+- Lane worktrees live outside the repo, in `<repo parent>/<repo name>.worktrees/`. They are reused between iterations and removed at Release.
+- The full suite is run once at setup to record which tests already fail, so those failures aren't blamed on this work.
+- The work directory is added to `.git/info/exclude`, so its files can't end up in a commit by accident. At Release it asks whether you want them committed.
+- The patterns file is committed on the branch whenever it changes.
 - If the working tree has uncommitted changes, it asks whether they belong to this work.
 - It does not install new tools without asking.
 - If lanes conflict outside an append-only registration point, the merge is aborted and the later lane is rebased and re-verified.

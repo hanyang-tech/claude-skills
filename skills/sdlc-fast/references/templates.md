@@ -16,9 +16,11 @@ The ledger. Update it whenever a lane's phase changes, and read it first when re
 - **Lanes:** 2a 5 Verify (delta round 1 of 3) · 2b 6 Integrate · 2c 4 Build
 - **Gates:** requirements ✅ approved · design ✅ approved · release ⏳
 - **Mode:** interactive | --auto · verify: auto | full | light
+- **Work directory:** `<dir>` · in `.git/info/exclude`: yes | outside the repo
 
 ## Checks
 - test (full suite): `<command>` · about <n> min
+- test baseline on `<base sha>`: clean | <n> failing, <n> flaky before this work: <test names> · from the setup run | CI run <link>
 - test (targeted): `<command with a path, package or files placeholder>`
 - lint: `<command>`
 - format: `<command>` | none
@@ -29,7 +31,7 @@ The ledger. Update it whenever a lane's phase changes, and read it first when re
 ## Lanes setup
 - **Parallel-safe:** yes | no: <reason, e.g. "tests bind port 5432 on a shared local database">
 - **Max lanes:** 3
-- **Worktree root:** `<repo parent>/<repo name>.worktrees/`
+- **Worktree root:** `<repo parent>/<repo name>.worktrees/` · one worktree per lane letter, reused each iteration: a `<slug>-a` (last base `<sha>`), b `<slug>-b` (last base `<sha>`)
 - **Worktree setup:** `<command, e.g. npm ci>` | none
 
 ## Scanners
@@ -211,18 +213,19 @@ One file per iteration: what runs across its lanes. Fill each section as its pha
 ## Lanes
 | Lane | Slice (backlog #) | Criteria | Verify | Working path | Base | Status |
 |---|---|---|---|---|---|---|
-| a | <slice> (#2) | AC-2, AC-3 | full: `[security]` criterion | `<worktree root>/<slug>-02a` | `<sha>` | merged `<sha>` |
-| b | <slice> (#3) | AC-5 | light | `<worktree root>/<slug>-02b` | `<sha>` | merged `<sha>` |
+| a | <slice> (#2) | AC-2, AC-3 | full: `[security]` criterion | `<worktree root>/<slug>-a` | `<sha>` | merged `<sha>` |
+| b | <slice> (#3) | AC-5 | light | `<worktree root>/<slug>-b` | `<sha>` | merged `<sha>` |
 
 **Why these are independent:** <one line per pair: no shared files except the route table, no dependency>
 
 ## Integrate
 - Merge order: a, b. Conflicts: <none | route table, resolved by hand>
 - **Full suite** on `<sha>`: <pass | n failures>, <duration>
-- Failures traced to a lane and fixed: <none | test → lane → fix, rerun result>
+- Baseline failures set aside: <none | tests already failing before this work>
+- Failures traced to a lane and fixed: <none | test → lane → fix commit `<sha>` → reviewer delta verdict → rerun result>
 - Second full-suite run: <not needed | result on `<sha>`>
 - Flaky tests rerun: <none | test (backlog #n) → passed on rerun>
-- Worktrees removed: a, b
+- Lane branches deleted: a, b (worktrees kept for the next iteration)
 - Exemplars: <new exemplar file and whether the user confirmed it, or "none">
 
 ## Timing
@@ -270,22 +273,23 @@ One file per lane (`02a.md`, `02b.md`, …). It is what the lane's agents are ha
 
 ## Build
 - **Report:** `iterations/<NNx>/engineer-r1.md` · <duration>
-- **Changed files:** <paths>
+- **Changed files:** <paths> · matches `git status`: yes | no (<what differed, and the send-back>)
 - **Checks:** <each command and its result, from the report>
 - **Patterns:** <the engineer's line per PAT-n>
 - **Blocked:** none | <what can't be built as designed>
 - **Round commit:** `<sha>`
 
 ## Verify
-| Round | Kind | Reviewer / verifier | Tester | Sent back to engineer | Round commit |
+| Round | Kind | Reviewer / verifier | Tester | Sent back to engineer | Round commits (fix, tests) |
 |---|---|---|---|---|---|
-| 1 | full | CHANGES_REQUESTED (1 blocker, 2 major, 3 minor) | FAIL (AC-3) | #1–#4 | `<sha>` |
-| 2 | delta | APPROVED | PASS | — | `<sha>` |
+| 1 | full | CHANGES_REQUESTED (1 blocker, 2 major, 3 minor) | FAIL (AC-3) | #1–#4 | `<sha>`, `<sha>` |
+| 2 | delta | APPROVED | PASS | — | `<sha>`, `<sha>` |
 
 <disputed items and how each was resolved>
 
 - **Reports:** `iterations/<NNx>/reviewer-r1.md` · <duration>, `tester-r1.md` · <duration>, `engineer-r2.md`, `reviewer-r2.md`, `tester-r2.md`
 - **Patterns:** <the reviewer's result per PAT-n>
+- **Tester file check:** <test files only, every round | non-test files restored: paths, round, send-back>
 - **Tests:** <n> existing reused · <n> new · targeted run <n> tests in <duration>
 - **Edge cases from the implementation:** <cases tested; branches in changed code left untested and why>
 - **Unspecified cases:** <each case, how it was settled, and the criterion or invariant it became>
@@ -303,6 +307,7 @@ One file per lane (`02a.md`, `02b.md`, …). It is what the lane's agents are ha
 | Agent reports on disk, against agents launched | 6 | 6 | |
 | Reports sent back for a missing contract section | — | 1 | tester r1 had no FLAKY |
 | Criteria in the slice with a passing test | 2 | 2 | |
+| Test files the tester reported, committed in the lane (`git ls-files`) | 3 | 3 | |
 | Invariants the plan names with a passing test | 1 | 1 | |
 | Patterns in the plan with an engineer line and a reviewer row | 2 | 2 | |
 | BLOCKER and MAJOR findings closed | 3 | 3 | |
