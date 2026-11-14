@@ -10,6 +10,7 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 |---|---|
 | [`sdlc-loop`](skills/sdlc-loop/) | Runs the whole lifecycle as an iterative multi-agent loop (requirements, design, plan, build, review and test, integrate, retro) until every acceptance criterion is verified. |
 | [`sdlc-fast`](skills/sdlc-fast/) | The same loop tuned for wall-clock time: parallel lanes in worktrees, targeted tests, delta fix rounds. |
+| [`sdlc-fast-pi`](skills/sdlc-fast-pi/) | sdlc-fast with a Fable architect, and the locally installed pi coding agent as engineer and tester. |
 
 ### Review
 
