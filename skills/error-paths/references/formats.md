@@ -52,6 +52,8 @@ Related tests: <command> · Where tests for these files live: <path pattern>
 BASELINE TESTS
 Command: <…> · <n> passed · <n> failed · <n> skipped · <duration>
 Already failing: <test ids, or none>
+(or "none: <why no tests could run>"; the run then stops after the plan)
+Isolation: <how existing tests keep away from real services: fakes, a test database, containers | they need live services: not run>
 ```
 
 ## Part 2 — Inventory and matrix
@@ -170,12 +172,12 @@ Keep each gap to its five lines. The user approves the fixes from this file, so 
 ## Part 5 — Applying
 
 **Before the first edit**
-- Confirm the target is in the state Step 3 found: on a branch, the head sha is unchanged; on the working tree, the files in the call graphs haven't changed (`git diff --stat`, or file hashes).
+- Confirm the target is in the state Step 3 found: `HEAD` is the commit in `1-target.md`, and `shasum -c <work>/files.sha` passes for the files in the call graphs.
 - If anything moved, redo Steps 3 and 4 for the operations that changed before touching them.
 - Copy each file to `<work>/backup/<path>` the first time it is touched. Keep a copy before each item in `<work>/backup/G-<n>/`, so an item can be reverted without undoing the ones before it.
 
 **For each gap item, most dangerous first**
-1. **Test.** Write it where the codebase keeps tests for that code, with its fixtures and naming. Simulate the failure at the boundary (Part 4 of the catalog). Assert the expected behavior from the matrix: the response, the stored state, what was sent, and the log line.
+1. **Test.** Write it where the codebase keeps tests for that code, with its fixtures and naming. Simulate the failure at the boundary (Part 4 of the catalog). The boundary is always replaced: no test calls a real payment provider, mail service, queue, third-party API or shared database. Before its first run, check that the fake is installed for this test and that its environment holds no live credential or production URL. A failure that needs a real system to simulate is `deferred: needs a real dependency`. Assert the expected behavior from the matrix: the response, the stored state, what was sent, and the log line.
 2. **Prove the gap.** Run the test alone. Record the failure line.
    - Fails on the assertion the gap predicts: the gap is proven.
    - Fails for another reason (import, fixture, setup): fix the test, not the code, and run it again.
@@ -200,7 +202,7 @@ Keep each gap to its five lines. The user approves the fixes from this file, so 
 
 **After all items**
 - Run the full suite once. A new failure here means two items together broke something. Revert items, last first, until it passes, and mark the culprit `reverted`.
-- Self-check the diff (SKILL.md, Step 8), and record what was fixed.
+- Write `<work>/fixes.diff` and self-check it (SKILL.md, Step 8), and record what was fixed.
 
 **`8-ledger.md`**
 
@@ -233,8 +235,9 @@ Statuses: `fixed`, `reverted` (with the failure), `declined`, `pending` (waiting
 <open and declined gaps, 🔴 first: the failure in plain words, what happens today, impact, and what it needs (a decision, a fix approval, a tool)>
 
 ## Matrix
-| Operation | Rows | Handled | Fixed | Open | Declined | Dropped |
-|---|---|---|---|---|---|---|
+| Operation | Rows | Handled | Fixed | Reverted | Declined | Open | Dropped |
+|---|---|---|---|---|---|---|---|
+(Handled includes pinned rows. Open is unknowns not decided, and gaps whose item is pending, deferred or skipped.)
 
 ## Fixed
 <each: the failure, what now happens instead, who sees the difference, the test that proves it>
@@ -256,7 +259,7 @@ Statuses: `fixed`, `reverted` (with the failure), `declined`, `pending` (waiting
 ## Limits
 <what couldn't be traced or simulated, failures skipped by --failures, tools missing, code not run and why>
 
-Work files: <work path> (matrix, plan, ledger, held tests, backups)
+Work files: <work path> (matrix, plan, ledger, held tests, backups) · this run's changes alone: <work>/fixes.diff
 ```
 
 Lead with what is still dangerous and what is waiting on the user. A run that fixed ten 🟡 rows and left one 🔴 open has to say the 🔴 first.

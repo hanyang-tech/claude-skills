@@ -103,7 +103,7 @@ Each lens is an independent angle of attack. For each one, start from its **guid
 - Is the new/changed behavior tested at all? Is the *risky* part tested, or only the trivial happy path?
 - Mentally mutate the code (flip a condition, drop a line, change `<` to `<=`): would any test fail? If not, the test is weak.
 - Do tests assert on the outcome, or only that "no exception was thrown"? Snapshot tests that would accept wrong output?
-- Are the edge cases and failure modes found under lenses 2–4 covered?
+- Are the edge cases and failure modes found under lenses 2–4 covered? (In fan-out mode this agent doesn't have those findings; the main agent makes this check when it verifies them.)
 - Over-mocking: are the mocks hiding the exact interaction that could break (e.g., mocking the DB so a wrong query still "passes")?
 - Flakiness: dependence on time, randomness, ordering, network, shared state between tests, sleeps.
 - Were existing tests changed to make them pass? If an assertion was loosened or a test deleted, is that justified by the intent, or is it hiding a regression?

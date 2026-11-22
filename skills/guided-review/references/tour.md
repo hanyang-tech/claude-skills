@@ -110,7 +110,7 @@ Visited: 1, 2, 3 · Skimmed: — · Skipped: —
 | R2 | won't fix | team prefers this style | 2 |
 
 Raised by the user:
-- [U1] <what they spotted> — `path:line` · checked: <result> · stop <n>
+- [Y1] <what they spotted> — `path:line` · checked: <result> · stop <n>
 
 Questions asked: <one line each, with where the answer came from>
 ```
@@ -134,7 +134,7 @@ The commands the user can use:
 - If they're right, say so plainly, mark the finding withdrawn in `5-verification.md` with their reason, and record it.
 - If the code still shows the problem, show once the exact path or input that demonstrates it. Then record the user's call, whatever it is. The decision is theirs.
 
-**When the user spots something,** check it as Step 5 would check any finding, tell them the result, and record it under "Raised by the user" with an ID `U1`, `U2`, … If it's confirmed, it goes in the wrap-up beside the guide's findings.
+**When the user spots something,** check it as Step 5 would check any finding, tell them the result, and record it under "Raised by the user" with an ID `Y1`, `Y2`, … (`U` is taken by the units). If it's confirmed, it goes in the wrap-up beside the guide's findings.
 
 ---
 

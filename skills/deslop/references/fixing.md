@@ -10,7 +10,7 @@ Part 1 turns the verified findings into a plan (Step 5). Part 2 applies it (Step
 2. At most about ten files per batch. Split bigger ones by directory.
 3. Order the batches:
    1. **S batches**, starting with the families with the most findings.
-   2. **P batches**, least risky first: VERB, NAME, DEAD, DUP, SPEC, LOG, DRIFT, BLOAT.
+   2. **P batches**, least risky first: VERB, NAME, TEST, DEAD, DUP, DEF, ERR, SPEC, LOG, DRIFT, BLOAT.
    3. **B fixes**, one per batch, each approved on its own.
 4. Findings that touch the same lines go in the same batch, or in an order the plan states, so one fix doesn't make another's location stale.
 
@@ -20,7 +20,7 @@ Part 1 turns the verified findings into a plan (Step 5). Part 2 applies it (Step
 # Deslop plan — <target>
 
 Scope: <n> files · <n> changed lines · fixes go to <where>
-Baseline: tests <pass>/<fail> (<n> already failing) · lint <n> · types <n>
+Baseline: tests <pass>/<fail> (<n> already failing) | none: <why> · lint <n> · types <n>
 
 ## Findings
 | Family | 🔴 | 🟠 | 🟡 | S | P | B | N |
@@ -42,6 +42,9 @@ Baseline: tests <pass>/<fail> (<n> already failing) · lint <n> · types <n>
 ## Needs your decision (B)
 <each B fix: what observable behavior changes, who is affected, and the test that will show it>
 
+## Not confirmed by tests (P)
+<only when no tests could run: each P fix and why its behavior is the same. Applied only on a yes to this list.>
+
 ## Report only (N)
 <each: what it is and the decision it needs>
 
@@ -58,12 +61,16 @@ Keep the before and after excerpts short: the lines that change, plus one line o
 ## Part 2 — Applying
 
 **Before the first edit**
-- Confirm the target is in the state Step 1 found. On a branch, the head sha is unchanged. On the working tree, the files in scope haven't changed since Step 3 (compare `git diff --stat` or the file hashes).
-- If anything moved, re-run Step 3 on the files that changed before fixing them.
+- Confirm the target is in the state Step 1 found: the head sha matches `Head` in `1-target.md`, and `shasum -c <work>/scope.sha` passes for the files in scope.
+- If anything moved, re-run Steps 3 and 4 on the files that changed before fixing them, and record their new hashes.
 
 **For each batch**
 
-1. **Back up.** Copy each file to `<work>/backup/<path>` the first time it's touched in the run. That backup is the restore point for every batch that touches it later, so record in the ledger which batches touched each file.
+1. **Back up.** Two copies, for two jobs:
+   - `<work>/backup/original/<path>`, the first time a file is touched in the run. This is the file as the user had it. It is what `fixes.diff` is taken against and what undoes the whole run.
+   - `<work>/backup/batch-<n>/<path>`, for every file batch `<n>` touches, taken just before the batch. This is what a revert of that batch restores.
+
+   Record in the ledger which batches touched each file.
 2. **Edit.**
    - Make the minimal change the plan row describes, and nothing else.
      - Don't reformat untouched lines.
@@ -77,14 +84,14 @@ Keep the before and after excerpts short: the lines that change, plus one line o
    3. For a B fix, also run the test named in the plan, and expect the change the plan said.
 5. **Compare with the baseline.**
    - **No new failures, no new lint or type problems:** the batch is applied.
-   - **New failure:** find the fix that caused it. If you can't tell within a couple of minutes, revert the whole batch. To revert, restore each of the batch's files to its state before the batch: the backup plus the earlier applied batches' edits. The simplest way is to keep a copy of each file before each batch in `<work>/backup/batch-<n>/`. Mark the batch's findings `reverted` with the failing test and the error.
+   - **New failure:** find the fix that caused it. If you can't tell within a couple of minutes, revert the whole batch. To revert, restore each of the batch's files from `<work>/backup/batch-<n>/`, and delete any file the batch created. Never restore from `backup/original/` to revert one batch: that would also undo every earlier batch's fixes to the file while the ledger still calls them applied. Mark the batch's findings `reverted` with the failing test and the error.
    - **A B fix that makes a test fail the plan expected to fail**, because the test asserted the old behavior: stop and ask. Don't edit the test to pass on your own.
    - **A test that fails at random:** run it again up to three times. If it passes now and then, it's flaky, and it's noted, not counted against the batch.
 6. **Record** the batch in `6-ledger.md` before starting the next one.
 
 **After all batches**
-- Run the full suite once, and the linter and type-checker on everything touched. A new failure here means a combination of batches broke something. Bisect by reverting batches, last first, until it passes, and mark the culprit reverted.
-- **Self-check the diff.** Read `git diff` of everything this run changed, against the catalog. Look for:
+- Run the full suite once, and the linter and type-checker on everything touched. A new failure here means a combination of batches broke something. Bisect by reverting batches, last first, until it passes, and mark the culprit reverted. Restoring a file from `backup/batch-<n>/` also undoes what later batches did to that file, so reapply those batches' fixes to it or mark them reverted too. Don't leave a row saying applied for a fix that is no longer in the file.
+- **Self-check the diff.** Write `<work>/fixes.diff`: for each touched file, `git diff --no-index <work>/backup/original/<path> <path>`. Unlike `git diff`, it leaves out uncommitted work the user already had in those files. Read all of it against the catalog. Look for:
   - comments about what was removed or changed
   - helpers added
   - renames outside the plan
@@ -97,7 +104,7 @@ Keep the before and after excerpts short: the lines that change, plus one line o
 **Fixer agents** (more than about 40 fixes):
 - Give each fixer a set of batches whose files don't overlap with any other fixer's.
 - Each fixer gets the plan rows for its batches, this file, `2-baseline.md`, and the repository or worktree path.
-- Fixers edit and back up. They don't run the full suite, and they don't write the ledger.
+- Fixers edit and make both backups. They don't run the full suite, and they don't write the ledger.
 - Each fixer replies with the batches it applied, the files it touched and anything it skipped and why.
 - The driver runs the checks after each round, reverts failing batches, and writes the ledger.
 - Check each reply against its plan rows. A batch reported applied that isn't in the diff, or a diff in a file that wasn't assigned, goes back to that fixer.
@@ -158,7 +165,7 @@ Every kept finding has exactly one row.
 ## Limits
 <what wasn't run or couldn't be checked, families skipped, files left out, out-of-scope count>
 
-Work files: <work path> (plan, ledger, backups)
+Work files: <work path> (plan, ledger) · the fixes alone: <work>/fixes.diff · files as they were: <work>/backup/original/
 ```
 
 Lead with what the user most needs: whether anything changed behavior, whether tests still pass, and what's waiting on them. The per-family table is for reference.

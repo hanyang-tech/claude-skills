@@ -3,22 +3,30 @@
 
 Usage:
   bench.py run --cmd CMD --out FILE [--runs 10] [--warmup 2] [--cwd DIR] [--timeout 600] [--label L]
-  bench.py ab  --cmd CMD --setup-a CMD --setup-b CMD --out-a FILE --out-b FILE [--runs 10] [--warmup 2] [--cwd DIR]
+  bench.py ab  --cmd CMD --setup-a CMD --setup-b CMD --out-a FILE --out-b FILE [--runs 10] [--warmup 2] [--cwd DIR] [--timeout 600]
   bench.py compare BEFORE.json AFTER.json [--metric wall_ms] [--min-gain 5] [--higher-is-better] [--json]
 
 run      Runs CMD --warmup times (discarded), then --runs times, recording wall time and
          peak RSS of each run. A stdout line "BENCH <name>=<number>" records an extra
          metric for that run (in-process ms, query count, ...). Every other stdout line
          is hashed, so the result shows whether all runs printed the same output.
-ab       Alternates two versions, A then B, --runs rounds, running --setup-a or --setup-b
-         (untimed) before each switch, so drift on the machine hits both alike. Ends with
-         --setup-b, leaving the B version in place.
+ab       Alternates two versions for --runs rounds, running --setup-a or --setup-b
+         (untimed) before each switch, so drift on the machine hits both alike. The order
+         flips every round (A B, then B A), so neither side always runs on what the other
+         warmed up. Always ends with --setup-b, leaving the B version in place, also when
+         a run fails or the script is stopped.
 compare  Applies the keep rule: B beats A when its median is better by more than
          max(--min-gain %, 2 x A's relative spread). Spread is (p75 - p25) / median.
          A metric that is an identical integer in every run (a query count) is compared
          exactly. Also compares peak memory and the output hashes.
 
-Standard library only. A failing run (non-zero exit or timeout) stops the script with exit code 1.
+peak_rss_mb is the largest process the benchmark command started. When the code under
+test runs somewhere else (a server the command calls), it is the client's memory: print
+the server's own figure as a "BENCH <name>=" line instead.
+
+Standard library only. A failing run (non-zero exit or timeout) stops the script with exit
+code 1. When the script is stopped (terminate, hang-up, Ctrl-C) it kills the benchmark it
+started, and `run` saves the samples it has to <out>.partial.
 """
 import argparse
 import datetime
@@ -53,6 +61,12 @@ def run_once(cmd, cwd, timeout):
         timer.start()
         try:
             _, status, usage = os.wait4(proc.pid, 0)
+        except BaseException:  # stopped by a signal or Ctrl-C: don't leave it running
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
         finally:
             timer.cancel()
         wall_ms = (time.perf_counter() - start) * 1000
@@ -118,8 +132,10 @@ class Recorder:
             self.result["samples"].setdefault(name, []).append(value)
         self.result["hashes"].append(digest)
 
-    def write(self, path):
+    def write(self, path, partial=False):
         r = self.result
+        if partial:
+            r["partial"] = True
         r["env_end"] = environment()
         r["runs"] = len(r["hashes"])
         r["stats"] = {name: summarize(vals) for name, vals in r["samples"].items()}
@@ -135,12 +151,21 @@ class Recorder:
               f"{'stable' if r['output_stable'] else 'VARIES'} → {path}")
 
 
+def stop_on_signal(signum, frame):
+    raise SystemExit(f"bench.py: stopped by signal {signum}")
+
+
 def cmd_run(args):
-    for _ in range(args.warmup):
-        run_once(args.cmd, args.cwd, args.timeout)
     rec = Recorder(args.label or os.path.basename(args.out), args.cmd, args.cwd, args.warmup)
-    for _ in range(args.runs):
-        rec.add(*run_once(args.cmd, args.cwd, args.timeout))
+    try:
+        for _ in range(args.warmup):
+            run_once(args.cmd, args.cwd, args.timeout)
+        for _ in range(args.runs):
+            rec.add(*run_once(args.cmd, args.cwd, args.timeout))
+    except BaseException:
+        if rec.result["hashes"]:
+            rec.write(args.out + ".partial", partial=True)
+        raise
     rec.write(args.out)
 
 
@@ -155,14 +180,22 @@ def cmd_ab(args):
     recs = {"a": Recorder("A", args.cmd, args.cwd, args.warmup),
             "b": Recorder("B", args.cmd, args.cwd, args.warmup)}
     setups = {"a": args.setup_a, "b": args.setup_b}
-    for side in ("a", "b"):
-        setup(setups[side], args.cwd)
-        for _ in range(args.warmup):
-            run_once(args.cmd, args.cwd, args.timeout)
-    for _ in range(args.runs):
+    try:
         for side in ("a", "b"):
             setup(setups[side], args.cwd)
-            recs[side].add(*run_once(args.cmd, args.cwd, args.timeout))
+            for _ in range(args.warmup):
+                run_once(args.cmd, args.cwd, args.timeout)
+        for i in range(args.runs):
+            for side in (("a", "b") if i % 2 == 0 else ("b", "a")):
+                setup(setups[side], args.cwd)
+                recs[side].add(*run_once(args.cmd, args.cwd, args.timeout))
+    finally:
+        # Whatever happened, the tree must not be left holding the A version.
+        done = subprocess.run(setups["b"], shell=True, cwd=args.cwd, capture_output=True)
+        if done.returncode != 0:
+            print("bench.py: COULD NOT PUT THE B VERSION BACK (--setup-b failed, exit "
+                  f"{done.returncode}). Check the files before anything else runs.",
+                  file=sys.stderr)
     recs["a"].write(args.out_a)
     recs["b"].write(args.out_b)
 
@@ -255,6 +288,9 @@ def main():
     cmp_.add_argument("--json", action="store_true")
 
     args = parser.parse_args()
+    signal.signal(signal.SIGTERM, stop_on_signal)
+    signal.signal(signal.SIGHUP, stop_on_signal)
+    sys.stdout.reconfigure(line_buffering=True)
     if getattr(args, "runs", 1) < 1:
         sys.exit("bench.py: --runs must be at least 1")
     {"run": cmd_run, "ab": cmd_ab, "compare": cmd_compare}[args.command](args)

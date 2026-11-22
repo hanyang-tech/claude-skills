@@ -115,12 +115,12 @@ For each new test:
 ### Batches
 
 1. One function's tests per batch.
-2. Before the first edit to a test file, copy it to `<work>/backup/<path>`. Record new files.
+2. Before a batch edits a test file, copy it to `<work>/backup/batch-<n>/<path>`, and also to `<work>/backup/original/<path>` if this is the run's first edit of it. Record new files.
 3. After writing and proving the batch, run every covering test of the touched files, with the new tests, and compare with the baseline.
-4. A batch that breaks an existing test, or whose new tests fail now and then, is reverted: restore the backed-up files, delete the new ones, and mark its rows `reverted` with the failure. Don't debug it into place.
+4. A batch that breaks an existing test, or whose new tests fail now and then, is reverted: restore its files from `backup/batch-<n>/`, delete the files it created, and mark its rows `reverted` with the failure. Never restore from `backup/original/` to revert one batch: that would also drop the tests earlier batches added to the file. Don't debug it into place.
 5. Write the batch to the ledger before the next one.
 
-After all batches, run the covering tests of everything in scope once more, and check `git status`: only test files changed in the user's tree.
+After all batches, run the covering tests of everything in scope once more. Then check the user's tree: compared with `<work>/status-before.txt`, `git status --short` has only test files new or changed, and `shasum -c <work>/scope.sha` passes.
 
 **Test-writer agents** get their plan rows, this file, `2-baseline.md`, the path of `scripts/mutate.py`, their own scratch tree, and test files no other writer touches. They write and prove, and reply with the tests written, both proof results per test, and any bug found, which the driver takes to the user. They don't write the ledger.
 

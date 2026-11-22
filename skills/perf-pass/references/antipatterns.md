@@ -24,7 +24,7 @@ When unsure between two classes, take the stricter one. A P fix whose proof rest
 
 ## Part 1 — The families
 
-Search with ripgrep over the scope and read every hit in context. A signal is where to look, not a finding. Before recording, check **Not a problem when**.
+Search with ripgrep over the scope and read every hit in context. A signal is where to look, not a finding. Before recording, check the family's **Not a problem when** line where it has one, and its **Drop it when** column in Part 2.
 
 ### N1 — N+1 queries
 - **Looks like:** one query per item, through an ORM relation read inside a loop, a serializer or a template, or a GraphQL resolver that loads a relation per parent.

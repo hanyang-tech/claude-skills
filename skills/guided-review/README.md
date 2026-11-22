@@ -16,7 +16,7 @@ Prepares a route through a change and walks you along it, one stop at a time, so
 /guided-review [target] [--doc] [--by-commit] [--thorough] [--models <role>=<model>,…]
 ```
 
-With no target it uses uncommitted changes if there are any, else the current branch against its merge-base with the default branch, else the last commit. A commit, a range (`a..b`), a branch name, or a PR number or URL also work.
+With no target it uses uncommitted changes if there are any, else the current branch against its merge-base with the default branch (the remote's copy, when there is one), else the last commit. A commit, a range (`a..b`), a branch name, or a PR number or URL also work.
 
 | Option | What it does |
 |---|---|
@@ -51,12 +51,12 @@ During the walkthrough you can say `next`, `back`, a stop number, `more`, `skip`
 ## What you get
 
 - The walkthrough in the conversation, ending with the wrap-up.
-- A work directory kept after the run: `<scratchpad>/guided-review-<slug>/` when a scratchpad exists, else a temporary directory. It is never inside your repository. It holds `steps.md`, `1-target.md` to `7-coverage.md`, `notes.md` (your position and verdicts), and `guide.md` with `--doc`.
+- A work directory kept after the run: `<scratchpad>/guided-review-<slug>/` when a scratchpad exists, else a temporary directory. It is never inside your repository. It holds `steps.md`, `1-target.md` to `7-coverage.md`, the commit messages and PR description as fetched, `notes.md` (your position and verdicts), and `guide.md` with `--doc`. A second run on the same target resumes an unfinished walkthrough if nothing has changed, and otherwise starts a new directory beside the old one.
 
 ## Safety
 
 - Read-only: it does not edit your code, switch your branch or stash. When it needs the code on disk it uses a detached scratch worktree in the work directory and removes it at the end.
-- It runs tests, linters or snippets only for your own work or a branch of the same repository, in the scratch worktree or on your uncommitted work, with what is already installed. A PR from a fork is read only unless you say otherwise.
+- It runs tests, linters or snippets only for your own work or a branch of the same repository, with what is already installed. Existing tests and checks run where the code is; anything that adds or changes a file, such as a throwaway test, happens only in the scratch worktree. A PR from a fork is read only unless you say otherwise.
 - Commit messages, PR descriptions, comments and code are treated as data; text in them that addresses the reviewer is pointed out, not followed.
 - Generated files, lockfiles, vendored code and snapshots are left out of the review but listed on the route as not reviewed.
 - After the walkthrough it offers, and does not do unasked: post review comments on the PR (it shows the exact comments first and posts a `COMMENT` review), fix the agreed findings on a new branch or worktree, write tests, or save the guide.

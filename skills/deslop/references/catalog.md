@@ -22,7 +22,7 @@ Every finding gets a severity and a fix class.
 | Class | Meaning | Applied |
 |---|---|---|
 | **S — safe** | Can't change behavior: deleting a comment, an unused import, a debug print, commented-out code. Renaming a local variable. | With plan approval, or with `--auto` |
-| **P — preserving** | Changes structure while keeping behavior, and you can say why it's the same: inlining a wrapper that only delegates, reusing a helper with identical semantics, flattening nesting. Tests confirm it. | With plan approval, or with `--auto` |
+| **P — preserving** | Changes structure while keeping behavior, and you can say why it's the same: inlining a wrapper that only delegates, reusing a helper with identical semantics, flattening nesting. Tests confirm it. | With plan approval, or with `--auto`. When no tests can run, only with the user's yes |
 | **B — behavior-changing** | Anything callers, users or tests could observe: errors that now propagate, a check removed that could fire, a placeholder replaced, a fixed API call, a changed signature, a strengthened test assertion. | Only with the user's yes to that fix |
 | **N — report only** | Needs a decision the code can't make: a design to choose, a real implementation to write, a requirement to look up. | Never; it goes in the report |
 
@@ -67,6 +67,7 @@ TOOLS
 BASELINE TESTS
 Command: <…> · <n> passed · <n> failed · <n> skipped · <duration>
 Already failing: <test ids, or none>
+(or "none: <why no tests could run>"; P fixes then need the user's yes, see Step 2)
 ```
 
 ---

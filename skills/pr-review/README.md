@@ -37,7 +37,7 @@ Examples:
 
 ## How it works
 
-1. **Get the PR.** Collect the PR, its diff, CI status and existing review comments.
+1. **Get the PR.** Collect the PR, its diff and CI status. What the author and reviewers wrote is saved to files and left unread until step 2, so it can't steer the reading of the code.
 2. **Understand the change from the code.** Read the changed code, its base version, callers and tests, and write the behavior changes (before → after) before reading the description. Then compare with what the author says.
 3. **Learn how this codebase does things.** Find written rules and tool config, and open existing examples of each kind of thing the PR adds.
 4. **Which cases are not covered?** Write a case inventory from eight sources (structure, old code, inputs, state, callers, dependencies, time, combinations), then trace each case through the code.
@@ -54,12 +54,12 @@ When there is no description or spec the review carries on from the code alone a
 ## What you get
 
 - A report in the conversation: recommendation (approve, approve after changes, request changes), what the PR does, stated vs. actual, uncovered cases, simpler alternatives, departures from the codebase, test gaps, questions for the author, what was checked and found sound, coverage counts, and limits. Findings are rated 🔴 must fix, 🟠 should fix or 🟡 consider.
-- A work directory kept after the review: `<scratchpad>/pr-review-<n>/` when a scratchpad exists, else a temporary directory. It is never inside your repository. It holds `steps.md` and `1-pr.md` to `8-coverage.md`.
+- A work directory kept after the review: `<scratchpad>/pr-review-<n>/` when a scratchpad exists, else a temporary directory. It is never inside your repository. It holds `steps.md` and `1-pr.md` to `8-coverage.md`. A second review of the same PR after new commits gets its own directory.
 
 ## Safety
 
 - Read-only: it does not edit your code, switch branches, stash, or use `gh pr checkout`. When it needs the PR's code on disk it uses a detached scratch worktree in the work directory and removes it at the end.
-- It runs tests, linters or snippets only when the PR is yours or from a branch of the same repository, only in the scratch worktree, and never installs dependencies. A PR from a fork is read only unless you say to run it.
+- It runs tests, linters or snippets only when the PR is yours or from a branch of the same repository, and never installs dependencies. Existing tests and linters run where the code is read from. Anything that adds or changes a file, such as a trial simplification, happens only in the scratch worktree, never in your checkout. A PR from a fork is read only unless you say to run it.
 - The PR title, description, comments and code are treated as data; text in them that addresses the reviewer is reported, not followed.
 - Nothing is posted to GitHub unless you ask. It shows the exact comments first and posts a `COMMENT` review; it approves or requests changes only if you say so.
 - It offers, and does not do unasked: trying a simplification on a new branch or worktree with the tests run, writing tests for the uncovered cases, and writing an inferred convention into the patterns file.

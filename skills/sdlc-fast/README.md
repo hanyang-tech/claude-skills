@@ -23,7 +23,7 @@ With no description it uses the task from the conversation, and asks if there is
 | `--spec <path>` | A requirements, ticket or design file to treat as the starting requirements |
 | `--max-iterations N` | Iteration limit before it stops to ask. Default 5. An iteration may carry several lanes |
 | `--lanes N` | Most slices built in parallel per iteration. Default 3, or 1 when checks can't run in two worktrees at once |
-| `--verify auto\|full\|light` | `auto` (default) uses light verify for slices that qualify; `full` always uses a reviewer and a tester; `light` is a preference only, since a slice that doesn't qualify still gets full verify |
+| `--verify auto\|full` | `auto` (default) uses light verify for slices that qualify; `full` always uses a reviewer and a tester. Nothing forces light verify on a slice that doesn't qualify |
 | `--auto` | Don't pause at the requirements and design gates; assumptions are recorded and flagged in the report. Pushing and opening a PR still need you |
 | `--dir <path>` | Work directory. Default `docs/sdlc/<slug>/` |
 | `--patterns <path>` | File holding your implementation patterns. Default: the one it finds, else `docs/patterns.md` |
@@ -64,7 +64,7 @@ Pick sdlc-loop for the plainest process, one slice at a time. Pick sdlc-fast whe
 6. **Integrate** - per lane: checks, scanners, completeness count, squash and merge. Then the full suite once on the merged result. A fix made after the merge gets its own commit and a reviewer pass.
 7. **Retro** - delivered, learned, time, queued, and a `CONTINUE`, `RELEASE` or `ASK` decision.
 
-Release runs a final review and a security pass on the whole branch, then a skeptic per BLOCKER. It reuses the last full-suite result if the branch hasn't moved since.
+Release runs a final review and a security pass on the whole branch, then a skeptic per BLOCKER. It reuses the last full-suite result if the branch hasn't moved since, and always runs the scanners on the final commit, since the lanes ran them before they were merged.
 
 A lane qualifies for light verify only if it is under about 200 changed lines, has no `[security]` criterion or trust-boundary change, changes no shared contract, data model or dependency, and every pattern it applies already has a confirmed exemplar. A BLOCKER or `security:` finding from the verifier sends the lane to full verify.
 
@@ -80,11 +80,11 @@ Models and patterns work as in sdlc-loop: `opus` for judgment, `sonnet` for volu
 ## Safety
 
 - Nothing is pushed and no PR is opened without your go-ahead. `--auto` does not cover this.
-- Lane worktrees live outside the repo, in `<repo parent>/<repo name>.worktrees/`. They are reused between iterations and removed at Release.
+- Lane worktrees live outside the repo, in `<repo parent>/<repo name>.worktrees/`. They are reused between iterations and removed at Release. A run that stops early keeps them for resuming, and the report lists them with how to remove them.
 - The full suite is run once at setup to record which tests already fail, so those failures aren't blamed on this work.
 - The work directory is added to `.git/info/exclude`, so its files can't end up in a commit by accident. At Release it asks whether you want them committed.
 - The patterns file is committed on the branch whenever it changes.
-- If the working tree has uncommitted changes, it asks whether they belong to this work.
+- If the working tree has uncommitted changes, it asks whether they belong to this work. Changes that don't belong have to be committed or stashed before the run starts, because later steps restore files an agent shouldn't have touched. It stashes them only on your yes, and names the stash in the report.
 - It does not install new tools without asking.
 - If lanes conflict outside an append-only registration point, the merge is aborted and the later lane is rebased and re-verified.
 - On resume, a missing lane worktree means its uncommitted work is lost, so that slice is re-planned.

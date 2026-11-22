@@ -16,7 +16,7 @@ Part 1 is the inventory and baseline (Step 2). Part 2 is the eight checks (Step 
 
 **The network.** Commands marked 🌐 query a registry or advisory database. Run them only when Step 1 recorded the network as available. Packages from a private registry or scope (`.npmrc` scopes, `--index-url` / `[[tool.uv.index]]` / `[[tool.poetry.source]]`, `GOPRIVATE`, a private gem source, `nuget.config`) are never sent to a public service such as osv.dev, PyPI's JSON API or a public registry page. Exclude them from the input, and list them as "private, not checked" in the inventory.
 
-**Raw output.** Save every tool's output to `<work>/raw/<check>-<manifest slug>.<json|txt>`, and cite it in the finding.
+**Raw output.** Save every tool's output to `<work>/raw/<check>-<manifest slug>.<json|txt>`, and cite it in the finding. The check is its code in lower case and the manifest slug is the manifest's ID from the inventory: `raw/vuln-m1.json`, `raw/unused-m2.json`. The import graph is per language, not per manifest: `raw/bound-py.txt`.
 
 **Classes.** Every finding's fix gets one. When unsure, take the stricter one.
 
@@ -61,8 +61,12 @@ Two lockfiles from different managers for one manifest is a POLICY finding. The 
 | npm | `npm ls --depth=0 --json` · runtime only `--omit=dev` |
 | pnpm | `pnpm ls --depth 0 --json -r` |
 | yarn | v1 `yarn list --depth=0 --json` · berry `yarn info --name-only --recursive` |
+| bun | `bun pm ls` |
 | uv | `uv tree --depth 1` · `uv export --format requirements-txt --no-hashes` for the full pinned set |
 | poetry | `poetry show --top-level` · `poetry show --only main` |
+| pdm | `pdm list --json` · direct ones from `pyproject.toml` |
+| pipenv | `pipenv graph --json` · direct ones from the `Pipfile` |
+| pip-tools | the compiled `requirements*.txt`, where every line is pinned · direct ones from the `.in` files |
 | pip | `<venv python> -m pip list --format json` |
 | go | `go list -m -json all` (direct: `Indirect` false) |
 | cargo | `cargo tree --depth 1 -e normal,dev,build` |
@@ -143,7 +147,7 @@ Never run `npm audit fix --force`, and run `npm audit fix` only as `--dry-run` t
 | Ecosystem | Tool | Fallback |
 |---|---|---|
 | JS/TS | `knip --reporter json` (dependencies, devDependencies, unlisted, binaries) · `depcheck --json` | per package, `rg` for its name as an import or require specifier, in configs and in scripts |
-| Python | `deptry . --json-output <work>/raw/deptry.json` (DEP002 unused) | map distribution names to import names (`importlib.metadata.packages_distributions()` in the project env, or `top_level.txt` in site-packages), then `rg` |
+| Python | `deptry . --json-output <work>/raw/unused-<manifest slug>.json` (DEP002 unused) | map distribution names to import names (`importlib.metadata.packages_distributions()` in the project env, or `top_level.txt` in site-packages), then `rg` |
 | Go | `go mod tidy -diff` (Go 1.23+, changes nothing) · `go mod why -m <mod>` | older Go: run `go mod tidy` in a scratch copy under `<work>`, never in the user's tree, and diff |
 | Rust | `cargo machete` (heuristic) · `cargo +nightly udeps` (accurate, if installed) | `rg` for `<crate_name>::` and `use <crate_name>` with `-` as `_` |
 | Ruby | none standard | `rg` for the gem's require name and its top-level constant. `Bundler.require` loads every gem in the group, so low confidence: N unless clear |
@@ -324,7 +328,7 @@ Try to disprove each finding before it is kept.
 
 ### Batches
 
-1. **One kind and one ecosystem per batch,** so a revert takes out one kind of change. Patch and minor updates for one manifest, or one workspace, are one batch.
+1. **One kind and one manifest per batch,** so a revert takes out one kind of change. Patch and minor updates for one manifest, or one workspace that shares a lockfile, are one batch.
 2. **Each major is its own batch,** and so is each consolidation. A major whose peers must move with it (`react` and `react-dom`, `@angular/*`, `eslint` and its plugins, `pytest` and its plugins) is one batch with all of them, and the plan names them.
 3. **Order:** reachable critical and high vulnerabilities, other vulnerabilities, removals, missing and misplaced, patch and minor, majors from least to most code touched, consolidations, boundary fixes.
 4. **Held packages** aren't in any batch. They are listed with their reason.
@@ -362,6 +366,17 @@ Prefer the manager's command. Edit a manifest by hand only where the manager has
 | dotnet | `dotnet remove package <p>` | — | `dotnet add package <p> --version <v>` | the same · central management: edit `Directory.Packages.props` |
 
 Install scripts of new versions run during install. For npm-family managers, note in the plan any package in the batch that newly has an install script (`hasInstallScript` in `package-lock.json`, or `requiresBuild` in `pnpm-lock.yaml`).
+
+### New versions wait a week
+
+A version published a few days ago has had little time for anyone to notice a bad release or a hijacked one, and installing it runs its code. So before a version goes in the plan:
+
+1. **Get its publish date** through the configured registry: `npm view <p> time --json` (npm, pnpm, yarn, bun) · `go list -m -json <mod>@<v>` (its `Time`) · the registry's JSON for the version (PyPI `upload_time`, crates.io `created_at`, RubyGems `created_at`, NuGet `published`) · Maven Central's `timestamp`. The outdated check often returned it already. A private package is asked of its own registry only.
+2. **Under seven days old:** a routine update takes the newest version that is seven days old or more instead, by naming the version in the command (`npm install <p>@<v>`, `uv add '<p>==<v>'`), not an open `update`. Where the installed manager has a setting for this, such as uv's `--exclude-newer <date>`, use it after checking `--help`.
+3. **A vulnerability fix that exists only in a fresh version** is its own plan item: the version, its age, the advisory it fixes. It needs the user's yes for that version, under `--auto` too.
+4. **The date can't be read** (no network, a registry that doesn't say): say so in the plan beside the version. It is then the user's call at plan approval, and under `--auto` the update is deferred.
+
+The ledger status of an update skipped for age is `deferred: published <n> days ago`.
 
 ### Each batch
 

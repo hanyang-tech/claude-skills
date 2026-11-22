@@ -40,7 +40,7 @@ Each engineer or tester turn is one `pi -p` run through [`scripts/pi-run.sh`](sc
 
 - The brief is written to a file under `<work dir>/pi/briefs/`, so there's a record of what pi was told.
 - Each lane's engineer and tester has a named pi session (`<slug>-<NNx>-engineer`), so fix rounds continue with the context they already have. Resuming works from any folder, so after a merge the engineer can keep its session in the main checkout.
-- Runs that go over `--pi-timeout`, or show no activity for `--pi-idle` minutes, are stopped, along with any commands pi started. Each run ends with `PI_RUN: exit=… duration=… report=present|missing` and the `git status` of the working path, without the work directory's own files.
+- Runs that go over `--pi-timeout`, or show no activity for `--pi-idle` minutes, are stopped, along with any commands pi started. Each run ends with `PI_RUN: exit=… duration=… report=present|unchanged|missing` and the `git status` of the working path, without the work directory's own files.
 - The driver compares that `git status` with what pi reported. If the engineer's changed-file list doesn't match it, or the tester changed anything other than test files, the run is sent back, and the tester's non-test changes are restored first.
 - Session files, briefs and logs live in `<work dir>/pi/`, which has its own `.gitignore`.
 

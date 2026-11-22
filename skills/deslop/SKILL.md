@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: Find and fix AI slop in code - the padding, guesswork and fakery generated code leaves behind. Scans uncommitted changes, a branch, commit, PR or paths for narrating comments, defensive overkill, swallowed errors, speculative abstractions, reinvented helpers, dead code and debug leftovers, placeholders and fake implementations, hallucinated APIs, test slop, generic names, verbose code, log noise and drift from the codebase's conventions. Judges against the codebase's own style, verifies every finding, and sorts fixes into safe, behavior-preserving and behavior-changing. After the user approves the plan, applies fixes in small batches with tests before and after, reverts any batch that breaks something, and keeps a ledger. Use when the user asks to deslop, de-AI, clean up, tighten or simplify generated code, mentions AI slop, bloat or over-engineering, or invokes /deslop (options --report-only, --auto, --families, --all, --models). Never commits or pushes unless asked.
+description: Find and fix AI slop in code - the padding, guesswork and fakery generated code leaves behind. Scans uncommitted changes, a branch, commit, PR or paths for narrating comments, defensive overkill, swallowed errors, speculative abstractions, reinvented helpers, dead code and debug leftovers, placeholders and fake implementations, hallucinated APIs, test slop, generic names, verbose code, log noise, structural bloat and drift from the codebase's conventions. Judges against the codebase's own style, verifies every finding, and sorts fixes into safe, behavior-preserving and behavior-changing. After the user approves the plan, applies fixes in small batches with tests before and after, reverts any batch that breaks something, and keeps a ledger. Use when the user asks to deslop, de-AI, clean up, tighten or simplify generated code, mentions AI slop, bloat or over-engineering, or invokes /deslop (options --report-only, --auto, --families, --all, --models). Never commits or pushes unless asked.
 ---
 
 # Deslop
@@ -19,26 +19,32 @@ Target: `$ARGUMENTS`.
 - **Small batches, tests either side.** Tests run before the first fix, so their result is the baseline, and after every batch. A batch that breaks a test is reverted, not debugged into place.
 - **The fix doesn't add slop.** No comment saying what was removed, no new helper to replace three lines, no reformatting of lines nobody needed to touch. The diff of the fixes is checked for slop before it is handed over.
 - **Stay in scope.** For a diff target, only the changed lines and what the change made redundant are in scope. Slop in older code is counted in one line, not fixed.
-- **Everything is accounted for.** Every finding ends with a status in the ledger: applied, reverted, declined, deferred or report only. Nothing is fixed silently and nothing is dropped silently.
+- **Everything is accounted for.** Every finding ends with a status in the ledger: applied, reverted, declined, deferred, skipped or report only. Nothing is fixed silently and nothing is dropped silently.
 
 ## Working method
 
 The work happens in steps. Each step writes a file before the next one starts, and later steps work from those files rather than from memory.
 
-**Work directory.** Everything goes in `<work>`: `<scratchpad>/deslop-<slug>/` when the session has a scratchpad directory, else a new temporary directory (`mktemp -d`). `<slug>` is the short sha, PR number, branch name, `uncommitted`, `paths` or `all`. It is never inside the user's repository.
+**Work directory.** Everything goes in `<work>`: `<scratchpad>/deslop-<slug>/` when the session has a scratchpad directory, else a new temporary directory (`mktemp -d`). `<slug>` is the short sha, PR number, branch name with `/` written as `-`, `uncommitted`, `paths` or `all`. It is never inside the user's repository.
+
+**A work directory that is already there** is from an earlier run, and its backups are restore points for that run only. Resume it only if all three hold: `steps.md` has unticked steps, `6-ledger.md` has no batch yet, and the target is unchanged (the same `Head` as its `1-target.md`, and `shasum -c <work>/scope.sha` passes). Otherwise leave it as it is and use a new directory with `-2`, `-3`, … added to the name, with the same suffix on the worktree and branch if this run makes them. Say in the report where the earlier one is, and what its ledger says was applied if it stopped partway.
 
 ```
 <work>/
 ├── steps.md            # the step list, ticked as each file is written
 ├── 1-target.md         # what is in scope, where fixes go, whether code may be run
+├── scope.sha           # a hash of every file in scope, as Step 1 found it
 ├── 2-baseline.md       # conventions, reuse index, tools, baseline lint and test results
 ├── 3-findings.md       # every finding, family by family, with evidence
 ├── 4-verification.md   # every finding, how it was checked, what became of it
 ├── 5-plan.md           # the fix plan the user approves
 ├── 6-ledger.md         # every finding's final status, batch by batch
 ├── 7-coverage.md       # the counts from the completeness check
+├── fixes.diff          # only what this run changed, file by file
 ├── report.md           # what the user gets at the end
-└── backup/             # each file as it was before its first edit
+├── backup/original/    # each touched file as it was before this run's first edit
+├── backup/batch-<n>/   # each file batch <n> touches, as it was just before that batch
+└── tree/               # scratch worktree for reading a fork's PR, when one is needed
 ```
 
 **Step list.** Before Step 1, write `steps.md` with one line per step, 1 to 8, each naming its file. If the session has a task list (TaskCreate or TodoWrite), also create one task per step. Tick a step and close its task only once its file is written. If you lose track partway, after a context summary for instance, read `steps.md` and the files in `<work>` and carry on from the first unticked step. In Step 6, carry on from the last batch the ledger records.
@@ -59,22 +65,44 @@ The work happens in steps. Each step writes a file before the next one starts, a
 
 | Option | Effect |
 |---|---|
-| `--report-only` | Stop after Step 5 and present the plan as a report. Nothing is edited. |
+| `--report-only` | Stop after the plan: Step 6 is skipped and nothing is edited. Steps 7 and 8 still run, and the report is the plan. |
+| `--all` | The target is the whole codebase (see the table above). |
 | `--auto` | Apply safe and behavior-preserving fixes without waiting for approval of the plan. Behavior-changing fixes still need the user's yes, one by one. |
 | `--families <list>` | Only these families, by their codes in the catalog (e.g. `--families CMT,ERR,DEAD`). |
 | `--models <role>=<model>,…` | Override an agent's model. Roles: `detector`, `skeptic`, `fixer`. Values: `sonnet`, `opus`, `fable`. |
 
-Collect the change the same way guided-review does: `git diff -M <base> <head>`, `git status --short` plus `git diff HEAD` and untracked files for uncommitted work, `gh pr view` / `gh pr diff` for a PR. Leave out generated files, lockfiles, vendored code and snapshots, and list what was left out.
+Create `<work>`, `steps.md` and the tasks. Then collect the change:
+
+```bash
+# a commit, range or branch (base = <a>, or git merge-base origin/<default> <head>)
+git diff -M <base> <head>
+
+# uncommitted changes
+git status --short
+git diff HEAD
+git ls-files --others --exclude-standard          # untracked files: each is in scope, whole
+
+# a pull request
+gh pr view <n> --json number,baseRefName,headRefName,headRefOid,isCrossRepository,files
+gh pr diff <n>
+```
+
+Find the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, and take the merge-base against `origin/<default>` when there is a remote: a local default branch that is behind makes other people's merged commits look like part of the change. Leave out generated files, lockfiles, vendored code and snapshots, and list what was left out.
+
+Record a hash of every file in scope, so later steps can tell whether one has changed: `shasum <files> > <work>/scope.sha` (`sha1sum` where there is no `shasum`), run where the files are read.
 
 **Where fixes go.** Never switch the user's branch, stash or reset.
 
 | Situation | Fixes go to |
 |---|---|
-| The uncommitted changes, or the checked-out branch or its commits with a clean working tree | The working tree, as uncommitted changes the user can review with `git diff` |
-| The working tree has unrelated uncommitted changes in files that would be fixed | A worktree at `<repo parent>/<repo name>.worktrees/deslop-<slug>` on a new branch `deslop/<slug>` from the target's head |
+| The uncommitted changes, paths or `--all` | The working tree, as uncommitted changes |
+| The checked-out branch or its commits, and no file in scope has uncommitted changes | The working tree, as uncommitted changes the user can review with `git diff` |
+| The checked-out branch or its commits, and a file in scope has uncommitted changes | A worktree at `<repo parent>/<repo name>.worktrees/deslop-<slug>` on a new branch `deslop/<slug>` from the target's head |
 | A branch that isn't checked out, or a PR from this repository | The same kind of worktree, from the branch or PR head |
-| A PR from a fork | Nowhere. Report only, unless the user says otherwise. Its code isn't run either. |
-| An older commit or range | The current version of that code. Lines that have changed since are skipped, and the ledger says so. |
+| A PR from a fork | Nowhere. Report only, unless the user says otherwise. Its code isn't run either. To read beyond the diff, use a detached scratch worktree (`git fetch origin pull/<n>/head`, then `git worktree add --detach <work>/tree FETCH_HEAD`) and remove it at the end. |
+| An older commit or range | The current version of that code, by the rows above. Lines that have changed since are skipped, and the ledger says so. |
+
+When the fixes land in files that already hold the user's uncommitted work, `git diff` shows both together. `<work>/fixes.diff`, written in Step 6, shows the fixes alone, and `backup/original/` holds each file as it was.
 
 **Running code runs whatever its author wrote.** Run tests, linters and type-checkers only on the user's own work or a branch of the same repository, with what is already installed. Never install anything.
 
@@ -84,6 +112,7 @@ Collect the change the same way guided-review does: `git diff -M <base> <head>`,
 
 ```
 Target: <uncommitted | branch vs <base> | commit | range | PR #<n> | paths | all>
+Head: <sha>
 Scope: <n> files · <n> changed lines (or whole files) · left out: <paths and why, or none>
 Fixes go to: <the working tree | worktree path and branch | nowhere: report only>
 May run code: yes | no: <why>
@@ -98,6 +127,8 @@ Read [references/catalog.md](references/catalog.md) in full first. Then do its P
 2. **Reuse index.** The codebase's own utilities and the libraries it already depends on, for the jobs the target does: dates, paths, HTTP, retries, validation, config, errors, logging, collections, test fixtures. This is what the reinvention family is checked against.
 3. **Tools.** Which of these the project already has, with the exact command for each: formatter, linter, type-checker, dead-code finder, duplicate finder, test runner, coverage. Run the linter, type-checker and dead-code finder on the files in scope if they are installed, and keep their output as evidence for Step 3.
 4. **Baseline tests.** Where running code is allowed, run the tests that cover the files in scope (find them by import or by name), and the full suite if it takes under about five minutes. Record the command, the counts, and every test that already fails. A test that fails before any fix can't count against a fix.
+
+**When no tests can run** (no test covers the files in scope, a fresh worktree has no installed dependencies, or code may not be run), write `BASELINE TESTS: none: <why>` and say so at the top of the plan. Then nothing can confirm that a behavior-preserving fix preserved behavior. S fixes go ahead as usual. P fixes are listed in the plan under "Not confirmed by tests", each with the reason its behavior is the same, and are applied only on the user's yes to that list, also under `--auto`. The linter and type-checker still run after every batch.
 
 ## Step 3 — Find the slop
 
@@ -123,6 +154,8 @@ A detector's brief has to stand on its own:
 - that it edits nothing and writes nothing outside `<work>`
 
 **Check each result against the contract.** Every owned file appears. Every family has a line. Every finding has a location, evidence and a fix class. If something is missing, send the same agent back for it (SendMessage) and name what's missing, rather than filling it in yourself. After two returns, launch a fresh agent for the gap, or record it as a limit.
+
+**Join the files.** When every group's file passes, write `3-findings.md`: the files, family passes and findings of each group, unchanged, one group after another. Step 4 onward works from that one file.
 
 ## Step 4 — Verify every finding
 
@@ -157,17 +190,17 @@ Then wait.
 
 Follow Part 2 of the fixing reference. In outline:
 
-1. Back up each file to `<work>/backup/` before its first edit.
+1. Back up each file the batch touches: to `<work>/backup/original/` if this is the run's first edit of it, and to `<work>/backup/batch-<n>/` every time.
 2. Apply one batch: safe fixes first, then behavior-preserving, then the approved behavior-changing ones.
 3. Run the formatter on the touched files, then the linter, the type-checker and the tests that cover them.
-4. Compare with the baseline. If something now fails, restore that batch's files from the backup, mark its findings reverted with the failure, and carry on.
+4. Compare with the baseline. If something now fails, restore that batch's files from `backup/batch-<n>/`, which keeps the earlier batches' fixes, mark its findings reverted with the failure, and carry on.
 5. Write the batch to `6-ledger.md` before starting the next one.
 
 Then run the full suite once.
 
 When there are more than about 40 fixes, fixer agents can apply batches in parallel, on groups of files that don't overlap. Each fixer gets the plan rows for its files, the fixing reference and the baseline. The driver runs the tests after each round and owns the ledger.
 
-**Last, deslop the fixes.** Read the whole diff of what this run changed against the catalog. Look especially for comments about what was removed, new helpers, renamed things that weren't in the plan, and reformatting. Take out anything that crept in.
+**Last, deslop the fixes.** Write `<work>/fixes.diff`: for each touched file, `git diff --no-index <work>/backup/original/<path> <path>`. It holds this run's changes and nothing of the user's own. Read all of it against the catalog. Look especially for comments about what was removed, new helpers, renamed things that weren't in the plan, and reformatting. Take out anything that crept in.
 
 ## Step 7 — Check completeness
 
@@ -182,7 +215,7 @@ Count from the files in `<work>`, not from memory. Write `7-coverage.md`:
 | Family passes | <n> files × <n> families accounted for | all |
 | Findings | <n> in → <n> confirmed, <n> plausible, <n> dropped | in = the sum |
 | Kept findings | <n> · <n> in the plan | equal |
-| Ledger | <n> applied, <n> reverted, <n> declined, <n> deferred, <n> report only | sum = kept |
+| Ledger | <n> applied, <n> reverted, <n> declined, <n> deferred, <n> skipped, <n> report only | sum = kept |
 | Tests | baseline <pass>/<fail> → after <pass>/<fail> · new failures <n> | 0 new failures |
 | Lint and types | baseline <n> → after <n> problems in touched files | not more |
 | Fix diff self-check | done · <n> things taken out | done |
@@ -204,7 +237,7 @@ Write `report.md` in the format of Part 3 of the fixing reference, show its summ
 - what is left for the user to decide
 - the limits of the run
 
-Leave the fixes uncommitted. Remove nothing from `<work>`. If the fixes went to a worktree, give its path and branch.
+Leave the fixes uncommitted. Remove nothing from `<work>` except a scratch `tree/` worktree (`git worktree remove --force <work>/tree`). If the fixes went to a worktree, give its path and branch. Give the path of `fixes.diff`, and say that `backup/original/` holds each touched file as it was before the run.
 
 ## After the report
 

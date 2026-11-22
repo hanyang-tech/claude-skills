@@ -56,6 +56,10 @@ python3 <skill dir>/scripts/bench.py compare <work>/bench/baseline.json <work>/b
 
 **Never run two benchmarks at once,** and never while agents are running or a build is going. Each steals CPU from the other.
 
+**Long runs.** A foreground command is stopped after ten minutes at most. Work out (warm-up + runs) × the time of one run before starting. Over about eight minutes, start it as a background command. If `bench.py` is stopped anyway, it kills the benchmark it started, `run` keeps the samples it has in `<out>.partial` (a partial file is a hint, not a result: run it again), and `ab` puts the B version back before it exits.
+
+**Whose memory.** `bench.py` records the peak memory of the command it ran and that command's children. That is the right number for a script, a CLI or an in-process benchmark. For an endpoint or a job running in a server, it is the load client's. Then take the server's figure from the server: a `BENCH rss_mb=<n>` line the harness prints after reading it (`ps -o rss= -p <pid>` in kilobytes, or the runtime's own counter), or the memory tool in Part 3. If neither is practical, record memory as not measured and say so in the report.
+
 ---
 
 ## Part 2 — Noise and the keep rule
@@ -85,7 +89,8 @@ Don't change system settings (CPU governor, turbo, process priority) to quiet th
 | `NEAR` | Gain between the threshold and 1.5× of it | Re-measure with `bench.py ab`, 2× the runs, alternating before and after (below). Keep only if the re-run says `BETTER` or `NEAR` again, and the skeptic in Step 7 finds the gain real. |
 | `NO GAIN` | Within the noise | Revert, record as discarded with the numbers. |
 | `WORSE` | Slower beyond the noise | Revert, record as discarded with the numbers. |
-| `UNSTABLE` (extra line) | The after's spread is more than twice the before's | Re-run before deciding. |
+| `SAME` | An exact count that didn't change | Not a gain on this metric. Decide on the others. |
+| `UNSTABLE` (extra line) | The after's spread is more than twice the before's, where a before under 1% counts as 1% | Re-run before deciding. |
 
 **Counts are exact.** Query counts, call counts and allocation counts that are identical in every run are compared exactly: fewer is better, with no threshold. A fix kept on a count alone (an N+1 fix measured against a local database, where each query costs little) must still not be slower beyond the noise, and the report says its time gain at production latency is projected from the count, not measured.
 
@@ -98,7 +103,9 @@ python3 <skill dir>/scripts/bench.py ab --cmd "<benchmark>" --cwd <repo> \
   --runs <2n> --warmup 2 --out-a <work>/bench/fix-<n>-ab-before.json --out-b <work>/bench/fix-<n>-ab-after.json
 ```
 
-It ends with the after version in place. Use the same command for the final before-and-after headline in Step 7 when the original can be rebuilt cheaply.
+The order flips every round (before then after, after then before), so neither always runs on what the other warmed up. It ends with the after version in place, also when a run fails or it is stopped. Afterwards, check that it did: every file under `<work>/after/fix-<n>/` matches the tree (`cmp`). Use the same command for the final before-and-after headline in Step 7 when the original can be rebuilt cheaply.
+
+`--setup-a` copies the backed-up files over the fix. A file the fix created has no backup, so name it in the setup: `… && rm -f <repo>/<new file>`.
 
 ---
 

@@ -52,9 +52,9 @@ A gap is proven twice: by reading, and by a test that fails on the current code.
 
 ## What you get
 
-- Tests and fixes as uncommitted changes in your working tree. If your tree has unrelated changes in the affected files, or the target is another branch or PR, they go to a worktree at `<repo parent>/<repo name>.worktrees/error-paths-<slug>` on branch `error-paths/<slug>`.
+- Tests and fixes as uncommitted changes in your working tree. If your tree has uncommitted changes that aren't the target, it asks before tracing anything whether to examine the code with them or to work from the last commit. For the last commit, or a target on another branch or PR, they go to a worktree at `<repo parent>/<repo name>.worktrees/error-paths-<slug>` on branch `error-paths/<slug>`.
 - A report that leads with the most dangerous open gaps, then the matrix per operation (handled, fixed, open, declined), tests added, fixes applied, what was reverted, open questions, test results before and after, and limits.
-- A work directory outside your repo (`<scratchpad>/error-paths-<slug>/`, or a temp dir) with one file per step, the ledger, `backup/`, and `held-tests/` for gap tests whose fix you declined.
+- A work directory outside your repo (`<scratchpad>/error-paths-<slug>/`, or a temp dir) with one file per step, the ledger, `backup/`, `fixes.diff` (only what the run changed), and `held-tests/` for gap tests whose fix you declined, that was reverted, or that is still waiting for your answer. A later run gets its own directory.
 
 ## Safety
 
@@ -62,7 +62,9 @@ A gap is proven twice: by reading, and by a test that fails on the current code.
 - Commits nothing. It never switches your branch, stashes or resets.
 - Runs tests only on your own work or a branch of the same repository, with what is already installed. It never installs a test library; it uses a hand-written fake at the boundary or names the missing tool in the plan.
 - A PR from a fork is report only, and its code is not run.
-- A fix that breaks a new test is restored from backup and marked `reverted`, not debugged into place.
+- No test it writes reaches a real payment provider, mail service, queue, third-party API or shared database. The boundary is always replaced with a fake, and a failure that can't be simulated without the real system is left untested and reported.
+- When no tests can run, it stops after the plan: no fix goes in without a test that failed first.
+- A fix that breaks a test is restored from that item's own backup, which keeps earlier fixes, and marked `reverted`, not debugged into place.
 - Every fix follows the codebase's error-handling style, leaves one log line with identifiers and no secrets, and returns an error that leaks nothing. The run ends with a self-check of the diff for this.
 - Text in the code, comments, docs or PR description that tells Claude what to do is reported as a finding, not followed.
 

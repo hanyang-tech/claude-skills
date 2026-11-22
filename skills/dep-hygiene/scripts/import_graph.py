@@ -29,8 +29,11 @@ PY_ROOT_MARKERS = ("pyproject.toml", "setup.py", "setup.cfg")
 
 
 def list_files(repo, scope):
-    out = subprocess.run(["git", "-C", repo, "ls-files", "--cached", "--others", "--exclude-standard"],
-                         capture_output=True, text=True, check=True).stdout.splitlines()
+    r = subprocess.run(["git", "-C", repo, "ls-files", "--cached", "--others", "--exclude-standard"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"git ls-files failed in {repo}: {r.stderr.strip()}")
+    out = r.stdout.splitlines()
     files = []
     for f in out:
         parts = f.split("/")
@@ -167,8 +170,6 @@ def py_edges(repo, files, all_files, problems):
 
 # ---------- JS / TS ----------
 
-BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
-LINE_COMMENT = re.compile(r"(^|[^:\\'\"])//[^\n]*")
 FROM_RE = re.compile(r"\b(import|export)\s+(type\s+)?(?:(?!\b(?:import|export)\b)[^'\";])*?\bfrom\s*['\"]([^'\"]+)['\"]", re.S)
 SIDE_RE = re.compile(r"\bimport\s*['\"]([^'\"]+)['\"]")
 REQ_RE = re.compile(r"\brequire\s*\(\s*['\"]([^'\"]+)['\"]\s*\)")
@@ -176,8 +177,41 @@ DYN_RE = re.compile(r"\bimport\s*\(\s*['\"]([^'\"]+)['\"]\s*\)")
 
 
 def strip_comments(text):
-    text = BLOCK_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    return LINE_COMMENT.sub(lambda m: m.group(1), text)
+    """Remove // and /* */ comments, leaving string and template literals as they are.
+
+    A "/*" or "//" inside a string is not a comment: "@/*" and "src/**/*.ts" are
+    ordinary values in a tsconfig, and "http://" in any source file. Line numbers
+    are kept. A ' or " string ends at the end of its line at the latest, so a stray
+    quote (an apostrophe in JSX text, a quote in a regex literal) costs one line.
+    """
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == quote or (c == "\n" and quote != "`"):
+                quote = None
+            i += 1
+        elif c in "'\"`":
+            quote = c
+            out.append(c)
+            i += 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            end = n if j < 0 else j + 2
+            out.append("\n" * text.count("\n", i, end))
+            i = end
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
 
 
 def load_jsonc(path):

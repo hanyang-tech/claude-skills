@@ -17,13 +17,15 @@ Target: `$ARGUMENTS`.
 - **One change at a time.** Each fix is measured alone against the state before it, so every number in the ledger belongs to one change. Bundle three fixes and you can't tell which one helped and which one hurt.
 - **Behavior changes are the user's call.** A cache serves stale data, concurrency changes ordering and load on downstream services, an index is a migration, pagination changes an API. Each needs the user's yes, item by item.
 - **Never against production.** Benchmarks and profiles run locally or in a test environment the user names. They write only to a scratch database, and they never load a third-party API or a shared service.
-- **Everything is accounted for.** Every finding ends kept, discarded with its numbers, reverted, declined, suspected and not measured, or a recommendation. A discarded fix with numbers is a result too.
+- **Everything is accounted for.** Every finding ends dropped, merged into another, suspected and not measured, or in the plan. Every plan item ends with one ledger status: kept, discarded with its numbers, reverted, declined, skipped, deferred or report only (a recommendation). A discarded fix with numbers is a result too.
 
 ## Working method
 
 Each step writes a file before the next one starts, and later steps work from those files rather than from memory.
 
 **Work directory.** Everything goes in `<work>`: `<scratchpad>/perf-pass-<slug>/` when the session has a scratchpad directory, else a new temporary directory (`mktemp -d`). `<slug>` names the target: `get-orders`, the command's name, the short sha, `uncommitted` or `paths`. It is never inside the user's repository.
+
+**A work directory that is already there** is from an earlier run. Its baseline was measured on other code, maybe under other load, so its numbers, backups and `after/` copies are never carried into a new run. Resume it only if `steps.md` has unticked steps, `HEAD` is the commit its `1-target.md` records, and no fix is in its ledger yet. Otherwise leave it as it is and use a new directory with `-2`, `-3`, … added to the name, with the same suffix on the worktree and branch if this run makes them. Say in the report where the earlier one is.
 
 ```
 <work>/
@@ -33,15 +35,19 @@ Each step writes a file before the next one starts, and later steps work from th
 ├── 3-benchmark.md      # the benchmark, its baseline numbers and noise, the profile's top costs
 ├── 4-findings.md       # every suspected cause, with its cost and the size where it matters
 ├── 5-verification.md   # every finding, how it was confirmed or measured, what became of it
+├── files.sha           # a hash of every file a confirmed finding points at, as Step 5 found it
 ├── 6-plan.md           # the fixes the user approves
 ├── 7-ledger.md         # one row per fix: before, after, gain, threshold, verdict
 ├── 8-coverage.md       # the completeness check
+├── fixes.diff          # only what this run changed, file by file
 ├── report.md           # what the user gets at the end
 ├── bench/              # benchmark scripts, data set-up, every run's JSON
 ├── prof/               # profiles, before and after
 ├── backup/             # each file before its first edit, and backup/fix-<n>/ before each fix
 └── after/              # after/fix-<n>/, each fix's files, for alternating re-runs
 ```
+
+In scan mode with agents, profilers write `4-findings-<group>.md`, joined into `4-findings.md`.
 
 **Step list.** Before Step 1, write `steps.md` with one line per step, 1 to 9, each naming its file. If the session has a task list (TaskCreate or TodoWrite), also create one task per step. Tick a step and close its task only once its file is written. After a context summary, read `steps.md` and the files in `<work>` and carry on from the first unticked step; in Step 7, from the last fix the ledger records.
 
@@ -68,16 +74,23 @@ Each step writes a file before the next one starts, and later steps work from th
 | `--auto` | Apply P fixes without waiting for approval of the plan, still keeping only those that measure faster. B fixes still need a yes each. |
 | `--models <role>=<model>,…` | Override an agent's model. Roles: `profiler`, `skeptic`, `fixer`. Values: `sonnet`, `opus`, `fable`. |
 
-Collect a diff target the way guided-review does: `git diff -M <base> <head>`, `git status --short` plus `git diff HEAD` and untracked files for uncommitted work, `gh pr view` / `gh pr diff` for a PR. Leave out generated files, lockfiles and vendored code, and list them.
+Collect a diff target with `git diff -M <base> <head>` for a commit, range or branch; `git status --short`, `git diff HEAD` and the untracked files for uncommitted work; `gh pr view <n> --json baseRefName,headRefOid,isCrossRepository,files` and `gh pr diff <n>` for a PR. The base of a branch is `git merge-base origin/<default> <head>` when there is a remote: a local default branch that is behind makes other people's merged commits look like part of the change. Leave out generated files, lockfiles and vendored code, and list them.
 
 **Where fixes go.** Never switch the user's branch, stash or reset.
 
 | Situation | Fixes go to |
 |---|---|
-| The checked-out branch or uncommitted work, clean in the files the fixes touch | The working tree, as uncommitted changes |
-| The working tree has unrelated uncommitted changes in those files | A worktree at `<repo parent>/<repo name>.worktrees/perf-pass-<slug>` on a new branch `perf-pass/<slug>` from the target's head |
-| A branch that isn't checked out, or a PR from this repository | The same kind of worktree |
+| The target is the uncommitted changes | The working tree, as uncommitted changes |
+| Any other target in the checked-out code, and no source file has uncommitted changes | The working tree, as uncommitted changes |
+| Any other target in the checked-out code, and source files have uncommitted changes | Ask now, before anything is measured (see below) |
+| A branch that isn't checked out, or a PR from this repository | A worktree at `<repo parent>/<repo name>.worktrees/perf-pass-<slug>` on a new branch `perf-pass/<slug>`, from the branch or PR head |
 | A PR from a fork | Nowhere. Scan only, report only, and its code isn't run |
+
+**Uncommitted changes that aren't the target.** Which files a fix will touch isn't known until the plan, and a baseline measured in one place says nothing about code in another. So settle it now. Say which source files have uncommitted changes and ask:
+- **Measure and fix the code as it is,** changes included, in the working tree. `<work>/fixes.diff` will show this run's changes on their own.
+- **Measure and fix the committed code,** in a worktree of the kind above made from `HEAD`.
+
+With `--auto`, take the first. Whichever place is chosen, the benchmark, the profile, the tests and the fixes all happen there. A worktree needs its own build, dependencies and scratch database. If it can't run the benchmark without installing something, say so and ask again rather than measuring in one place and fixing in another.
 
 **Running code runs whatever its author wrote.** A benchmark and a profile run the code. Run them only on the user's own work or a branch of the same repository, with what is already installed. Don't install profilers or benchmark tools. If one would help, name it in the report.
 
@@ -117,6 +130,8 @@ Read [references/measuring.md](references/measuring.md) in full first.
 
 1. **Build the benchmark** by Part 1 of measuring.md, in `<work>/bench/`, or as a bench test in the project's style if the user wants to keep it. With `--bench`, use the given command, and add an output check if it has none.
 2. **Run it** with `scripts/bench.py run` (or hyperfine, or the bench framework's own repeat flag): warm-up, then `--runs` measured runs. Record median, spread, peak memory, and query or call counts where the target touches a database or a service.
+   - **Memory of the right process.** `bench.py` reports the peak of the command it ran. When the code under test is a server the command calls, that is the client. Measure the server instead, by Part 1 of measuring.md, or record memory as not measured.
+   - **A run longer than the shell allows gets cut off.** A foreground command is stopped after ten minutes at most. Work out (warm-up + runs) × one run first. Over about eight minutes, start it as a background command. This matters most for `bench.py ab`, which runs everything twice.
 3. **Check the noise** by Part 2. If the spread is above about 10%, make the benchmark steadier before going on. State the keep threshold this baseline gives.
 4. **Profile it** with the installed profiler that fits, at the same size, and list the top costs by Part 3: frames, shares, what each is doing. Profile a separate run from the timed ones, since profilers add overhead.
 
@@ -141,7 +156,7 @@ A profiler's brief stands on its own:
 - what to reply with: the path, findings per family, and anything it couldn't do
 - that it runs no benchmarks, edits nothing and writes nothing outside `<work>`
 
-Check each result against the contract: every owned file listed, every family has a line, every finding has a location, a size where it matters and a class. Send the same agent back for what's missing (SendMessage), naming the gap. After two returns, launch a fresh agent or record the gap as a limit.
+Check each result against the contract: every owned file listed, every family has a line, every finding has a location, a size where it matters and a class. Send the same agent back for what's missing (SendMessage), naming the gap. After two returns, launch a fresh agent or record the gap as a limit. When every group's file passes, join them into `4-findings.md`, unchanged, one group after another.
 
 **Never benchmark while an agent is running.** Agents share the machine, and their work shows up as noise.
 
@@ -153,7 +168,7 @@ Follow Part 2 of the antipatterns reference. For each finding, check:
 - **The assumption holds.** The sizes and call frequency in `2-setup.md` reach the size where it matters. For the fix, the condition it relies on: the function is pure (caching), the calls are independent (concurrency), the column is selective (an index), nothing mutates the value (removing a copy).
 - **Scan mode measures the top five** suspected findings by expected impact, more if the user asks: a micro-benchmark at n and 10n, a query count, or `EXPLAIN` on the scratch database, by Part 1 of measuring.md. Only measured findings go into the plan. The rest stay **suspected** and go in the report with the size where they would matter.
 
-Merge findings that are one cost seen twice. Re-check each class: if you can't show a fix keeps behavior, it is B. Write `5-verification.md` with one row for every finding that came in.
+Merge findings that are one cost seen twice. Re-check each class: if you can't show a fix keeps behavior, it is B. Write `5-verification.md` with one row for every finding that came in. Then record the files the confirmed findings point at as they are now: `shasum <those files> > <work>/files.sha` (`sha1sum` where there is no `shasum`).
 
 ## Step 6 — Plan
 
@@ -169,19 +184,19 @@ Show the user the plan: the baseline, where the time goes, the fixes in order, e
 
 ## Step 7 — Apply one fix at a time
 
-Before the first edit, confirm the target is in the state Steps 3 to 5 measured: the same head sha, and the files unchanged since then. Then, for each planned fix in order:
+Before the first edit, confirm the target is in the state Steps 3 to 5 measured: `HEAD` is the commit in `1-target.md`, and `shasum -c <work>/files.sha` passes. If a file moved, measure the baseline again before fixing anything in it. Then, for each planned fix in order:
 
 1. **Back up** the files it touches: to `<work>/backup/<path>` on first touch, and to `<work>/backup/fix-<n>/` every time.
 2. **Make the minimal change** the plan describes, using the reuse index and the conventions. Nothing else: no reformatting, no renames, no second fix on the way. Copy the changed files to `<work>/after/fix-<n>/`.
 3. **Run the tests** that cover the change. A new failure: restore `backup/fix-<n>/`, record `reverted: tests failed`, and go on. Don't debug a fix into place.
 4. **Run the benchmark** with the same command, sizes and runs, and `bench.py compare` against the last kept state.
-5. **Decide by the keep rule** in Part 2 of measuring.md. `NEAR` gets an alternating re-run with `bench.py ab`, and a skeptic (`opus`) reads the numbers, the benchmark and the diff to check the gain is real: no warmed cache, no skipped work, no change in what is measured. The skeptic doesn't run benchmarks; it can ask you for a re-run. Anything not kept is restored from `backup/fix-<n>/` and recorded as discarded with its numbers.
+5. **Decide by the keep rule** in Part 2 of measuring.md. `NEAR` gets an alternating re-run with `bench.py ab`, after which you confirm the fix's files are back in place (each file under `after/fix-<n>/` matches the tree, with `cmp`), and a skeptic (`opus`) reads the numbers, the benchmark and the diff to check the gain is real: no warmed cache, no skipped work, no change in what is measured. The skeptic doesn't run benchmarks; it can ask you for a re-run. Anything not kept is restored from `backup/fix-<n>/` and recorded as discarded with its numbers.
 6. **Re-profile after a kept fix** that removed a large share. If a later planned fix's cost has left the profile, mark it `skipped: no longer hot`.
 7. **Write the ledger row** before the next fix.
 
 A fix that spans many files can go to one **fixer** agent (`sonnet`) with the plan row, the conventions, the reuse index and the files to touch. It edits and replies with the files it changed; it runs no tests and no benchmarks. You run both, one fix at a time.
 
-After the last fix: run the full suite once; measure the final state against the baseline, with `bench.py ab` when the original is cheap to rebuild; and read the whole diff for leftovers such as timers, counters, prints and commented-out code. Record all three in the ledger.
+After the last fix: run the full suite once; measure the final state against the baseline, with `bench.py ab` when the original is cheap to rebuild; and write `<work>/fixes.diff` (for each touched file, `git diff --no-index <work>/backup/<path> <path>`, which leaves out anything the user had uncommitted) and read all of it for leftovers such as timers, counters, prints and commented-out code. Record all three in the ledger.
 
 ## Step 8 — Check completeness
 
@@ -196,9 +211,9 @@ Count from the files in `<work>`, not from memory. Write `8-coverage.md`:
 | Baseline | <n> runs after <w> warm-up · spread <x>% · output stable | stable output, spread stated |
 | Profile | top <n> frames, <x>% covered · <n> with a finding or a reason | all |
 | Family passes | <n> families × <n> files (scan) | all |
-| Findings | <n> in → <n> confirmed, <n> suspected, <n> dropped | in = the sum |
+| Findings | <n> in → <n> confirmed, <n> suspected, <n> dropped, <n> merged into another | in = the sum |
 | Plan | <n> confirmed · <n> in the plan or the recommendations | equal |
-| Ledger | <n> kept, <n> discarded, <n> reverted, <n> declined, <n> skipped, <n> deferred | sum = planned |
+| Ledger | <n> kept, <n> discarded, <n> reverted, <n> declined, <n> skipped, <n> deferred, <n> report only | sum = plan items, recommendations included |
 | Numbers | <n> ledger rows with before, after, gain and threshold | every applied fix |
 | Tests | baseline <pass>/<fail> → after <pass>/<fail> · new failures <n> | 0 |
 | Skeptics | <n> B fixes + <n> NEAR results · <n> verdicts | equal |
@@ -220,7 +235,7 @@ Write `report.md` in the format of measuring.md Part 4, show its summary and sen
 - the recommendations that need a decision, such as a caching layer or a schema change
 - the limits: tools missing, noise, assumed sizes
 
-Leave the fixes uncommitted. Remove nothing from `<work>`. If fixes went to a worktree, give its path and branch.
+Leave the fixes uncommitted. Remove nothing from `<work>`. If fixes went to a worktree, give its path and branch. Give the path of `fixes.diff`.
 
 ## After the report
 

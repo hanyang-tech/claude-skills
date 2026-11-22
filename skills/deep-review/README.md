@@ -13,10 +13,10 @@ A careful review of a code change. It first works out what the change is meant t
 ## Usage
 
 ```
-/deep-review [target] [--thorough] [--spec <path>] [--no-ask] [-- <requirements>]
+/deep-review [target] [--thorough] [--spec <path>] [--no-ask] [--models <role>=<model>] [-- <requirements>]
 ```
 
-With no target it reviews uncommitted work (diff plus untracked files), or the current branch against its merge-base with the default branch if the tree is clean. A PR number or URL, a branch name, a commit or range (`a..b`), or a file or directory path also work.
+With no target it reviews uncommitted work (diff plus untracked files), or the current branch against its merge-base with the default branch if the tree is clean. If you have both uncommitted work and commits on the branch, it reviews the uncommitted work and tells you the commits were left out. A PR number or URL, a branch name, a commit or range (`a..b`), or a file or directory path also work.
 
 | Option | What it does |
 |---|---|
@@ -24,6 +24,7 @@ With no target it reviews uncommitted work (diff plus untracked files), or the c
 | `--spec <path>` | Treats a requirements, ticket or design file as the authoritative intent. |
 | `-- <text>` | Everything after a bare `--` is your requirements in your own words. |
 | `--no-ask` | Never pauses to ask you questions (for unattended or CI runs). The intent is then assumed, and the report says so. |
+| `--models <role>=<model>,…` | Overrides a subagent's model. Roles: `logic`, `failure`, `security`, `quality`, `skeptic`. Values: `sonnet`, `opus`, `fable`. |
 
 Examples:
 
@@ -43,19 +44,20 @@ Examples:
 6. **Assign severity.** Blocker, Major, Minor or Nit.
 7. **Report.**
 
-Small changes (roughly under 300 changed lines and 10 files) are reviewed in one session, one pass per lens. Larger or high-risk changes, or any `--thorough` run, fan out to four fresh-context agents, each covering a group of lenses and briefed without the main agent's suspicions so each angle stays independent. Every Blocker or Major finding from a fan-out then goes to a separate skeptic agent whose job is to refute it. Models are set explicitly: Opus for intent, failure-mode and skeptic work, Sonnet for the performance, tests and maintainability group, and for security and compatibility unless the change is high-risk. If the session is not on Opus it tells you once that the main steps would be more reliable there.
+Small changes (roughly under 300 changed lines and 10 files, and not high-risk) are reviewed in one session, one pass per lens. Larger changes, high-risk changes of any size, or any `--thorough` run, fan out to four fresh-context agents, each covering a group of lenses and briefed without the main agent's suspicions so each angle stays independent. Every Blocker or Major finding from a fan-out then goes to a separate skeptic agent whose job is to refute it. Models are set explicitly: Opus for intent, failure-mode and skeptic work, Sonnet for the performance, tests and maintainability group, and for security and compatibility unless the change is high-risk. `fable` is used only if you pass it in `--models`. If the session is on a model below Opus it tells you once that the main steps would be more reliable on Opus or Fable.
 
 Each finding ends as Confirmed or Plausible. Ideas that cannot be turned into a failure scenario become questions for the author, not findings.
 
 ## What you get
 
 - A report in the conversation: a verdict (ready to merge, merge after fixes, needs rework), the Intent Statement, findings ordered by severity with a failure scenario, evidence and suggested fix each, questions for the author, what was checked and found sound, and coverage and limits (mode and models used).
-- No files are written to your repository, and no work directory is created.
+- No files are written to your repository. When the target isn't what you have checked out (a PR, another branch, an older commit), it reads the code from a detached scratch worktree outside your repository and removes it at the end. Your checkout is never switched or stashed.
 
 ## Safety
 
 - Read-only: it never edits, commits or pushes unless you ask after the review.
 - Safe checks only: it may run existing tests or a tiny throwaway script in the scratchpad, but nothing destructive, nothing against production, and it does not modify the working tree to do so.
+- It does not run code from a fork's PR. That change is read, not executed, and the report says so.
 - Posting findings as PR comments happens only on your explicit request, and it shows you the exact comments first.
 - After the review it offers, but does not assume, fixing the findings or adding tests for the failure scenarios.
 

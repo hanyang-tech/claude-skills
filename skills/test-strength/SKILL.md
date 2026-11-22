@@ -26,12 +26,16 @@ Target: `$ARGUMENTS`.
 
 Each step writes a file to `<work>` before the next one starts, and later steps work from the files, not from memory.
 
-**Work directory.** `<work>` is `<scratchpad>/test-strength-<slug>/` when the session has a scratchpad, else a new temporary directory (`mktemp -d`). `<slug>` is the short sha, PR number, branch name, `uncommitted`, `paths` or `all`. It is never inside the user's repository.
+**Work directory.** `<work>` is `<scratchpad>/test-strength-<slug>/` when the session has a scratchpad, else a new temporary directory (`mktemp -d`). `<slug>` is the short sha, PR number, branch name with `/` written as `-`, `uncommitted`, `paths` or `all`. It is never inside the user's repository.
+
+**A work directory that is already there** is from an earlier run. Its mutant results describe the code as it was then, so they are never carried into a new run. Resume it only if `steps.md` has unticked steps and the target is unchanged: the same `Head` as its `1-target.md`, and `shasum -c <work>/scope.sha` passes. Otherwise leave it as it is and use a new directory with `-2`, `-3`, … added to the name, with its own scratch tree and the same suffix on the worktree and branch if this run makes them. Say in the report where the earlier one is.
 
 ```
 <work>/
 ├── steps.md            # the step list, ticked as each file is written
 ├── 1-target.md         # scope, changed lines, where tests go, whether code may be run
+├── scope.sha           # a hash of every source file in scope, as Step 1 found it
+├── status-before.txt   # git status --short of the user's tree, as Step 1 found it
 ├── 2-baseline.md       # test conventions, scratch tree, covering tests, baseline runs, tool, budget
 ├── 3-mutants.md        # every mutant and its outcome, score per file
 ├── 4-verification.md   # every survivor and not-covered mutant judged, weak tests
@@ -42,12 +46,16 @@ Each step writes a file to `<work>` before the next one starts, and later steps 
 ├── report.md           # what the user gets at the end
 ├── mutants.jsonl       # hand-made mutants, input to scripts/mutate.py
 ├── results.jsonl       # one line per mutant run
-├── tree/               # scratch worktree where mutants are applied
+├── tree/               # scratch worktree where mutants are applied (tree-<group>/ in agent mode)
 ├── bugs/               # requirement tests that failed on the original code, with output
-└── backup/             # test files as they were before their first edit
+├── backup/original/    # each test file as it was before this run's first edit
+└── backup/batch-<n>/   # each test file batch <n> edits, as it was just before that batch
 ```
 
-**Step list.** Before Step 1, write `steps.md` with one line per step, 1 to 9, each naming its file. If the session has a task list (TaskCreate or TodoWrite), also create one task per step. Tick a step and close its task only once its file is written. After a context summary, read `steps.md` and the files in `<work>` and carry on from the first unticked step. In Step 3, `mutate.py run` resumes from `results.jsonl`. In Step 6, carry on from the last batch the ledger records.
+A mutation tool's own files (its config, database, patch and report) and a coverage report go in `<work>` too, under the names the mutants reference gives. In agent mode each group has `3-mutants-<group>.md`, `mutants-<group>.jsonl` and `results-<group>.jsonl`, joined into the files above when the groups are done.
+
+
+**Step list.** Before Step 1, write `steps.md` with one line per step, 1 to 9, each naming its file. If the session has a task list (TaskCreate or TodoWrite), also create one task per step. Tick a step and close its task only once its file is written. After a context summary, read `steps.md` and the files in `<work>` and carry on from the first unticked step. In Step 3, `mutate.py run` resumes from `results.jsonl` and first restores any file an interrupted run left mutated. In Step 6, carry on from the last batch the ledger records.
 
 **References.** Steps 2, 3 and 4 follow [references/mutants.md](references/mutants.md). Steps 5, 6, 7 and 9 follow [references/tests.md](references/tests.md). Read the whole file before its first step in this run, and write each step's file in the shape of the reference's output contract. [scripts/mutate.py](scripts/mutate.py) applies, runs and restores hand-made mutants.
 
@@ -67,21 +75,41 @@ Each step writes a file to `<work>` before the next one starts, and later steps 
 |---|---|
 | `--budget <min>` | Wall-clock minutes for the Step 3 mutation run. Default 20. |
 | `--tool <name>` | Use this mutation tool (`mutmut`, `cosmic-ray`, `stryker`, `gremlins`, `go-mutesting`, `cargo-mutants`, `pitest`, `mutant`), or `manual` for hand-made mutants. Default: an installed tool that fits, else `manual`. |
-| `--report-only` | Stop after Step 5 and present the plan as a report. No test is written. |
+| `--report-only` | Stop after the plan (Step 5): no test is written. The completeness check still runs, and the report is the plan. |
+| `--all` | The target is the whole codebase (see the table above). |
 | `--auto` | Write the planned tests that have a written requirement without waiting for approval. Gaps that need the user's answer, and bugs found, still wait. |
 | `--models <role>=<model>,…` | Override an agent's model. Roles: `mutator`, `skeptic`, `test-writer`. Values: `sonnet`, `opus`, `fable`. |
 
-Collect the change the same way guided-review does: `git diff -U0 -M <base> <head>`, `git status --short` plus `git diff -U0 HEAD` and untracked files for uncommitted work, `gh pr view` / `gh pr diff` for a PR. The changed lines are the new-side ranges of each `@@` header. Leave out test files, generated files, lockfiles, vendored code, docs and config, and list what was left out. Changed lines that hold no logic (comments, imports, blank lines, type-only declarations) get no mutants. Count them so they aren't mistaken for gaps.
+Create `<work>`, `steps.md` and the tasks. Then collect the change:
+
+```bash
+# a commit, range or branch (base = <a>, or git merge-base origin/<default> <head>)
+git diff -U0 -M <base> <head>
+
+# uncommitted changes
+git status --short
+git diff -U0 HEAD
+git ls-files --others --exclude-standard          # untracked source files: in scope, whole
+
+# a pull request
+gh pr view <n> --json number,baseRefName,headRefName,headRefOid,isCrossRepository,files
+gh pr diff <n>
+```
+
+Find the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, and take the merge-base against `origin/<default>` when there is a remote: a local default branch that is behind makes other people's merged commits look like part of the change. The changed lines are the new-side ranges of each `@@` header.
+
+Record the state the run starts from: `shasum <source files in scope> > <work>/scope.sha` (`sha1sum` where there is no `shasum`) and `git status --short > <work>/status-before.txt`. Later steps use them to show that no source file changed and that only test files were added or edited. Leave out test files, generated files, lockfiles, vendored code, docs and config, and list what was left out. Changed lines that hold no logic (comments, imports, blank lines, type-only declarations) get no mutants. Count them so they aren't mistaken for gaps.
 
 **Where tests go.** Never switch the user's branch, stash or reset.
 
 | Situation | Tests go to |
 |---|---|
-| The uncommitted changes, or the checked-out branch or its commits with a clean working tree | The working tree, as uncommitted test files the user can review with `git diff` |
-| The working tree has unrelated uncommitted changes in the test files that would be edited | A worktree at `<repo parent>/<repo name>.worktrees/test-strength-<slug>` on a new branch `test-strength/<slug>` from the target's head |
+| The uncommitted changes, paths or `--all` | The working tree, as uncommitted test files |
+| The checked-out branch or its commits, and none of the covering test files has uncommitted changes | The working tree, as uncommitted test files the user can review with `git diff` |
+| The checked-out branch or its commits, and a covering test file has uncommitted changes | A worktree at `<repo parent>/<repo name>.worktrees/test-strength-<slug>` on a new branch `test-strength/<slug>` from the target's head. Step 2 finds the covering tests, so this is settled there |
 | A branch that isn't checked out, or a PR from this repository | The same kind of worktree, from the branch or PR head |
 | A PR from a fork | Nowhere, and nothing runs: mutation testing means running its code. Stop after Step 1 and say so, unless the user says to run it. |
-| An older commit or range | The current version of that code. Lines changed since are skipped, and the ledger says so. |
+| An older commit or range | The current version of that code, by the rows above. Lines changed since are skipped, and the ledger says so. |
 
 **The scratch tree.** Mutants go in `<work>/tree`, a detached worktree of the target's head, with the uncommitted changes applied for an uncommitted target. Part 1 of the mutants reference says how to make it runnable without installing anything. The user's tree is never mutated, whatever a tool's docs say about sandboxes.
 
@@ -95,6 +123,7 @@ If `docs/conventions.md` or `docs/patterns.md` exists in the target repository, 
 
 ```
 Target: <uncommitted | branch vs <base> | commit | range | PR #<n> | paths | all>
+Head: <sha>
 Scope: <n> source files · <n> changed lines (<n> with logic) or whole files · left out: <paths and why, or none>
 Tests go to: <the working tree | worktree path and branch | nowhere: report only>
 Scratch tree: <work>/tree at <sha> · uncommitted changes applied: yes | no
@@ -121,12 +150,14 @@ Follow Parts 2 and 3 of the mutants reference.
 2. **Run.**
    - **With a tool,** in the scratch tree, scoped to the files and, where the tool can, the changed lines. Convert its results into the same rows.
    - **By hand,** write `mutants.jsonl`, check it with `mutate.py check`, then `mutate.py run --budget <min>`. Each mutant runs only its covering tests, with a timeout of three times their baseline time, at least 10 seconds.
+   - **A run longer than the shell allows gets cut off.** A foreground command is stopped after ten minutes at most. Either start the run as a background command, or run it in slices: `--budget 8` per call, with the same `--out`, until it reports nothing left or the whole budget is spent. `mutate.py` restores the mutated file when it is stopped, and a resumed run picks up where the last one ended. A tool's own run gets the same treatment, with the tool's resume option where it has one.
 3. **Classify.**
    - **killed:** a test failed. Record which.
    - **timeout:** counts as killed, and is noted, since an infinite loop is also a failure a user would see.
    - **survived:** every covering test passed.
    - **not covered:** no test runs the line.
    - **unviable:** the mutant doesn't compile. It isn't a mutant, and doesn't count.
+   - **error:** the mutant didn't apply, or its command fails on the unmutated code. That is not a result. Fix the mutant or the command and run again; `mutate.py run` retries error rows. One that can't be fixed is counted as not run, with the reason.
    - **equivalent** is decided in Step 4, not here.
 4. **Score** per file and per function with `mutate.py summary`: killed and timeout over killed, timeout, survived and not covered. Unviable and not-run mutants don't count.
 
@@ -143,15 +174,17 @@ Use `general-purpose` agents and pass `model` on every launch: mutators `sonnet`
 
 A mutator's brief has to stand on its own:
 
-- the repository path, its own scratch tree path, the files it owns and their changed lines
+- the repository path, its own scratch tree path, the files it owns and their changed lines, and its range of mutant IDs
 - the absolute paths of `references/mutants.md` (read all of it, follow Parts 2 and 3) and `scripts/mutate.py`
 - the path of `2-baseline.md`, for the covering tests, commands and excluded tests
 - its share of the budget in minutes, and the mutation tool, or `manual`
-- the file to write, `<work>/3-mutants-<group>.md`, in the output contract
+- the files to write: `<work>/3-mutants-<group>.md` in the output contract, with `<work>/mutants-<group>.jsonl` and `<work>/results-<group>.jsonl` beside it
 - what to reply with: the path, mutants run per status, and anything it couldn't run
 - that it edits nothing outside its scratch tree and `<work>`, and restores every file it mutates
 
 **Check each result against the contract.** Every owned file appears, every line with logic has a mutant or a reason, and every mutant has a status. Spot-check that the tree is clean: `git -C <tree> status --short` shows only what the target put there. If something is missing, send the same agent back (SendMessage) and name it. After two returns, launch a fresh agent for the gap, or record it as a limit.
+
+**Join the files.** Mutant IDs are unique across groups: give each mutator its own range (`M1…`, `M201…`). When every group's file passes, join the groups' `3-mutants-<group>.md` into `3-mutants.md`, and their `mutants-<group>.jsonl` and `results-<group>.jsonl` into `mutants.jsonl` and `results.jsonl`. Then run `mutate.py summary` on the joined files. Step 4 onward works from those.
 
 ## Step 4 — Verify the survivors
 
@@ -161,7 +194,7 @@ Follow Part 4 of the mutants reference. For every survived and not-covered mutan
 - **Does the difference matter?** Follow the difference to a caller: a return value, an error, stored state, output, a call to an outside system. A difference only in log wording, timing or an internal cache size is **unobservable**. It stays in the score, but no test is planned for it.
 - **Is it really not covered?** Search the tests for the function by name. Coverage tools miss code run in subprocesses and workers.
 - **Skeptics,** in agent mode. Launch one fresh agent per function with survivors, all in one message. Give it only what Part 4's skeptic brief lists: the mutants, the claims and the paths. It answers each survivor separately with `GAP`, `EQUIVALENT` or `UNOBSERVABLE` and `EVIDENCE`: an input with both outcomes, or the proof. It gets the equivalent claims too, to disprove. Settle disagreements by running the distinguishing input in the scratch tree.
-- **Weak tests.** List the tests the catalog in Part 4 describes, met on the way: no assertions, asserting the mock the test set up, assertion-free snapshots, `try`/`except` that swallows the failure, and tests that ran against several mutants and killed none. Only list them. Fixing them is deslop's job.
+- **Weak tests.** List the tests the catalog in Part 4 describes, met on the way: no assertions, asserting the mock the test set up, assertion-free snapshots, `try`/`except` that swallows the failure, and tests that ran against three or more mutants and killed none. Only list them. Fixing them is deslop's job.
 
 Write `4-verification.md` with one row for every survived and not-covered mutant. A survivor without a row was never verified.
 
@@ -181,23 +214,23 @@ Show the user:
 Then wait. The user approves all, some or none, and answers the questions. Record what they decided in `5-plan.md`.
 
 - **`--auto`:** go straight on with the tests that have a written requirement. Ask the questions, and write those tests only after an answer.
-- **`--report-only`:** write `report.md` from the plan, send it, and stop. Still do Step 8 for Steps 1 to 5.
+- **`--report-only`:** do Step 8 for Steps 1 to 5, write `report.md` from the plan, send it, remove the scratch trees as Step 9 does, and stop.
 
 ## Step 6 — Write the tests
 
 Follow Part 3 of the tests reference. In outline:
 
-1. Back up each test file to `<work>/backup/` before its first edit. List new test files, so a revert can remove them.
+1. Back up each test file the batch edits: to `<work>/backup/original/` if this is the run's first edit of it, and to `<work>/backup/batch-<n>/` every time. List new test files, so a revert can remove them.
 2. Write one function's tests per batch, in the codebase's style, in its existing test file for that module where there is one.
 3. **Prove each test.** (a) It passes on the original code, where the tests go. (b) Copied into the scratch tree with its mutant applied, it fails, on an assertion about the behavior, not on an import or setup error. Record both runs in the ledger.
 4. **Fails on the original code:** a bug found. Move the test to `<work>/bugs/` with its output, stop, and tell the user the requirement, its source, the test and the failure. Ask whether to keep it as a failing or expected-failure test in the codebase's way, drop it, or leave it for a fix. Don't change the test to pass and don't fix the code. Carry on only after the answer, with `--auto` too.
 5. **Passes on its mutant:** strengthen it once, still from the requirement. If the requirement can't tell the two apart, go back to Step 4's question for that mutant, or defer it.
-6. Run the covering tests with the new ones and compare with the baseline. A batch that breaks an existing test, or that is flaky, is restored from the backup and marked reverted.
+6. Run the covering tests with the new ones and compare with the baseline. A batch that breaks an existing test, or that is flaky, is restored from `backup/batch-<n>/`, which keeps the tests earlier batches added to the same file, and marked reverted.
 7. Write the batch to `6-ledger.md` before starting the next one.
 
 With many functions, test-writer agents can take batches in parallel, on test files that don't overlap. Each gets its plan rows, the tests reference, `2-baseline.md`, `mutate.py` and the scratch tree path. The driver runs the checks and owns the ledger.
 
-**Last, check the diff.** `git status` shows only test files changed. Read the new tests for slop: assertions copied from output, mocks of the unit under test, comments narrating the test, and anything else the deslop catalog's TEST family lists.
+**Last, check the diff.** Compared with `status-before.txt`, `git status --short` has only test files new or changed, and `shasum -c <work>/scope.sha` passes: no source file in scope was touched. Read the new tests for slop: assertions copied from output, mocks of the unit under test, comments narrating the test, and anything else the deslop catalog's TEST family lists.
 
 ## Step 7 — Measure again
 
@@ -216,6 +249,7 @@ Count from the files in `<work>`, not from memory. Write `8-coverage.md`:
 | Canary | killed | killed |
 | Mutants | <n> chosen → <n> run · <n> not run (budget) | chosen = run + not run |
 | Outcomes | killed <n> · timeout <n> · survived <n> · not covered <n> · unviable <n> | sum = run |
+| Errors | <n> left after retries, each counted as not run with its reason | 0, or all listed |
 | Survivors and not covered | <n> · <n> with a verification row | equal |
 | Ledger | <n> rows: test added <n>, killed by new test <n>, equivalent <n>, unobservable <n>, bug found <n>, declined <n>, deferred <n>, reverted <n>, skipped <n> | rows = survivors and not covered |
 | New tests | <n> · <n> pass on the original · <n> fail on their mutant | all three equal |
@@ -223,7 +257,7 @@ Count from the files in `<work>`, not from memory. Write `8-coverage.md`:
 | Existing tests | baseline <pass>/<fail> → after <pass>/<fail> | 0 new failures |
 | Score on touched functions | before <x>% → after <y>% | after ≥ before |
 | Scratch tree | every mutated file restored (`git -C <tree> status`) | clean apart from new tests |
-| User's tree | files changed outside tests | 0 |
+| User's tree | entries in `git status --short` that aren't in `status-before.txt` and aren't test files · `shasum -c scope.sha` | 0 · passes |
 | Agents | inline, or <n> mutators · <n> skeptics · <n> test-writers · <n> sent back | |
 ```
 
@@ -233,7 +267,7 @@ Count from the files in `<work>`, not from memory. Write `8-coverage.md`:
 
 Write `report.md` in the format of Part 5 of the tests reference, show its summary, and send the file with SendUserFile when that tool is available, or give its path. Lead with bugs found, then the score before and after per file, the tests added, the survivors left and why, the weak tests seen, and the limits: budget, mutants not run, tool or manual, parallel or not.
 
-Leave the tests uncommitted. Remove the scratch trees (`git worktree remove <work>/tree`), and keep the rest of `<work>`. If the tests went to a worktree, give its path and branch.
+Leave the tests uncommitted. Remove the scratch trees: `git worktree remove --force <work>/tree`, and the same for each `<work>/tree-<group>`. `--force` is needed because a scratch tree holds copied changes and test files; nothing in it is the only copy. Keep the rest of `<work>`. If the tests went to a worktree, give its path and branch.
 
 ## After the report
 

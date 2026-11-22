@@ -20,7 +20,7 @@ With no target it works on uncommitted changes, else the current branch against 
 
 | Option | What it does |
 |---|---|
-| `--report-only` | Stops after the plan and presents it as a report. Nothing is edited. |
+| `--report-only` | Stops after the plan and presents it as a report, with the completeness check. Nothing is edited. |
 | `--auto` | Applies safe and behavior-preserving fixes without waiting for plan approval. Behavior-changing fixes still need your yes, one by one. |
 | `--families <list>` | Only these families, by catalog code, e.g. `--families CMT,ERR,DEAD`. |
 | `--all` | Every tracked source file, minus generated, vendored and lockfile content. |
@@ -53,15 +53,16 @@ Every finding ends with one status in the ledger: applied, reverted, declined, d
 
 - Fixes applied as uncommitted changes you can review with `git diff`, or in a separate worktree (see Safety).
 - `report.md`: scope, lines removed and added, findings by family and status, tests before and after, every behavior change applied, what was reverted and why, and what is left for you to decide.
-- A work directory kept after the run: `<scratchpad>/deslop-<slug>/` when a scratchpad exists, else a temporary directory, never inside your repository. It holds `steps.md`, `1-target.md` to `7-coverage.md`, `report.md`, and `backup/` with each file as it was before its first edit.
+- A work directory kept after the run: `<scratchpad>/deslop-<slug>/` when a scratchpad exists, else a temporary directory, never inside your repository. It holds `steps.md`, `1-target.md` to `7-coverage.md`, `report.md`, `fixes.diff` (only what the run changed, without your own uncommitted work), and `backup/` with each file as it was before the run and before each batch. A second run starts a new directory beside the old one unless the first stopped before any fix and nothing has changed since.
 
 ## Safety
 
 - It never commits or pushes unless you ask, and never switches your branch, stashes or resets.
-- Fixes go to your working tree when it is clean or the target is your uncommitted work. If the working tree has unrelated uncommitted changes in files that would be fixed, or the target is a branch that is not checked out or a PR from this repository, they go to a worktree at `<repo parent>/<repo name>.worktrees/deslop-<slug>` on a new branch `deslop/<slug>`.
+- Fixes go to your working tree when the target is your uncommitted work, paths or `--all`, or a checked-out branch whose files in scope have no uncommitted changes. If those files do have uncommitted changes, or the target is a branch that is not checked out or a PR from this repository, they go to a worktree at `<repo parent>/<repo name>.worktrees/deslop-<slug>` on a new branch `deslop/<slug>`.
 - A PR from a fork is report only, and its code is not run.
 - Tests, linters and type-checkers run only on your own work or a branch of the same repository, with what is already installed. It never installs anything.
-- A batch that breaks a test is reverted, not debugged into place. A test that fails before any fix is not counted against a fix.
+- A batch that breaks a test is reverted, not debugged into place, and earlier batches' fixes to the same files are kept. A test that fails before any fix is not counted against a fix.
+- When no tests can run, behavior-preserving fixes are listed separately and applied only with your yes, even with `--auto`.
 - Behavior-changing fixes are applied only with your yes to each one, even with `--auto`.
 - Comments, docstrings, commit messages and the PR description are treated as data; text in them that tells it what to do is pointed out, not followed.
 

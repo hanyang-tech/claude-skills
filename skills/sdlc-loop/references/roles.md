@@ -82,7 +82,7 @@ BLOCKED: <none | what can't be built as designed, and why>
 
 ## Reviewer
 
-**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, `<dir>/iterations/<NN>.md`, standards, the engineer's changed-file list, and the diff command (`git diff` plus untracked files for an iteration; `git diff <base>...HEAD` for the final review). From round 2, add the previous findings list. Don't hand over the engineer's summary.
+**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, `<dir>/iterations/<NN>.md`, standards, the engineer's changed-file list, and the diff command: `git diff -- <the changed files>`, with any of them that is new and untracked read in full. The diff is limited to that list on purpose. It keeps out the tester's work in progress and any unrelated change in the working tree. From round 2, add the previous findings list and the engineer's updated changed-file list. Don't hand over the engineer's summary.
 
 **Brief:**
 
@@ -125,11 +125,15 @@ RESOLVED FROM LAST ROUND: <ids, or n/a>
 
 > Each slice was already reviewed on its own. Look for what only shows across slices: duplicated helpers, inconsistent names or error handling, leftover scaffolding and debug code, a contract one slice changed under another, a pattern followed one way in one slice and another way in the next, and criteria that no code or test covers.
 
+Its hand-over differs, because there is no single slice: `<dir>/requirements.md`, `<dir>/design.md`, `<dir>/backlog.md` for the list of slices, standards, the list of every `PAT-n` that any slice's plan named, and the diff command `git diff <base>...HEAD` with the base from `state.md`. There is no iteration file and no changed-file list.
+
+Its output contract is the reviewer's, read for a whole branch: `PATTERNS` has a row for each pattern on that list, `CASES WALKED` and `UNTESTED CASES` cover only the paths that cross from one slice into another, and `RESOLVED FROM LAST ROUND` is `n/a`.
+
 ---
 
 ## Security reviewer
 
-Runs once at Release on the whole branch, unless `design.md` states the work adds no attack surface. The per-slice security check belongs to the reviewer above; this pass exists for what only shows across slices.
+Runs once at Release on the whole branch, unless `design.md` states the work adds no attack surface in a statement the architect made or the user confirmed. The per-slice security check belongs to the reviewer above; this pass exists for what only shows across slices.
 
 **Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the language references, and the diff command (`git diff <base>...HEAD`).
 
@@ -143,7 +147,7 @@ Runs once at Release on the whole branch, unless `design.md` states the work add
 >
 > Trace each suspected issue to a reachable path before reporting it, and name the path. A finding without one is a question, not a finding.
 
-**Output contract:** the reviewer's, with one line added before FINDINGS:
+**Output contract:** the reviewer's `VERDICT`, `FINDINGS` and `DESIGN ISSUES`, without `PATTERNS`, `CASES WALKED`, `UNTESTED CASES` and `RESOLVED FROM LAST ROUND`, which belong to a slice. One section is added before FINDINGS:
 
 ```
 THREAT MODEL COVERAGE:
@@ -174,17 +178,17 @@ TO SETTLE: <for PLAUSIBLE only: what you couldn't verify and what would confirm 
 
 ## Tester
 
-**Hand over:** `<dir>/requirements.md`, `<dir>/iterations/<NN>.md`, the language references, and the check commands. Don't hand over the engineer's summary or `design.md` internals beyond the public contracts; the tester should test what was asked for, not how it happened to be built.
+**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, `<dir>/iterations/<NN>.md`, the language references, and the check commands. Don't hand over the engineer's summary. The brief limits the tester to two sections of `design.md`; it should test what was asked for, not how it happened to be built.
 
 **Brief:**
 
 > You are the tester. Your job is to find out whether this iteration's acceptance criteria are actually met.
 >
-> Read `<dir>/requirements.md` and the slice in `<dir>/iterations/<NN>.md`. For each criterion in the slice, and each invariant the plan lists that has no test yet, write tests **from the criterion itself**: the main case, the boundaries, and the failure case it implies. For a `[security]` criterion, test the abuse case directly: make the request an attacker would make and assert that it is refused. Use the project's test framework and conventions, and put tests where the project keeps them; where the project is silent, follow Testing conventions in `<language reference>`. Look at the code's public interface to know how to call it.
+> Read `<dir>/requirements.md`, the slice in `<dir>/iterations/<NN>.md`, and two sections of `<dir>/design.md`: Contracts, for the shapes you test against, and Threat model, for the abuse cases behind `[security]` criteria. Skip the rest of the design. For each criterion in the slice, and each invariant the plan lists that has no test yet, write tests **from the criterion itself**: the main case, the boundaries, and the failure case it implies. For a `[security]` criterion, test the abuse case directly: make the request an attacker would make and assert that it is refused. Use the project's test framework and conventions, and put tests where the project keeps them; where the project is silent, follow Testing conventions in `<language reference>`. Look at the code's public interface to know how to call it.
 >
 > Then do a second pass from the implementation. Read the changed code and list the cases it introduces that no criterion mentions: each branch and early return, input boundaries, a failing or slow external call, repeated calls, and state left over from an earlier call. Add the entries under Edge cases to always try in `<language reference>` that fit the types this slice handles. Write a test for each. If the project has a coverage tool, run it and look at the uncovered branches in the changed files; test them, or say why one can't be reached.
 >
-> In both passes, take expected results from the requirements and the design, never from what the code currently does; a test that asserts the current behavior proves nothing. If neither document says what should happen in a case, don't guess: report it as UNSPECIFIED with what the code does now.
+> In both passes, take expected results from the requirements and those two design sections, never from what the code currently does; a test that asserts the current behavior proves nothing. If neither document says what should happen in a case, don't guess: report it as UNSPECIFIED with what the code does now.
 >
 > You may add and edit test files only. Never change application code to make a test pass; a failing test is the result you report.
 >
@@ -225,7 +229,8 @@ Open the report and check it before acting on it. Each section is present, and r
 | Architect | `SECURITY CRITERIA:` and a `DESIGN:` line. In `design.md`: every section the brief lists, however short, with the threat model filled in or `No new attack surface:` and the reason | Criteria coverage: each `AC-n`. Patterns: each component |
 | Engineer | `SUMMARY`, `CHANGED FILES`, `CHECKS` with each command's result, `PATTERNS`, `BLOCKED` | `PATTERNS`: each pattern in the plan. In a fix round: a `[#n]` reply for each item sent |
 | Reviewer | `VERDICT`, `FINDINGS` each with a location and a failure scenario, `PATTERNS`, `CASES WALKED`, `UNTESTED CASES`, `DESIGN ISSUES`, `RESOLVED FROM LAST ROUND` | `PATTERNS`: each pattern in the plan. From round 2: each earlier finding |
-| Security reviewer | The reviewer's, and `THREAT MODEL COVERAGE` | Each abuse case in the threat model |
+| Final reviewer | The reviewer's, with `RESOLVED FROM LAST ROUND` as `n/a` | `PATTERNS`: each pattern on the list handed over |
+| Security reviewer | `VERDICT`, `THREAT MODEL COVERAGE`, `FINDINGS` each with a location and a reachable path, `DESIGN ISSUES` | Each abuse case in the threat model |
 | Tester | `RESULT`, `CRITERIA`, `EDGE CASES TESTED`, `UNSPECIFIED`, `COVERAGE`, `REGRESSIONS`, `FAILURES`, `TEST FILES` | `CRITERIA`: each criterion in the slice and each invariant the plan names |
 | Skeptic | The verdict word, and `EVIDENCE` naming the path it traced; `TO SETTLE` when the verdict is `PLAUSIBLE` | — |
 

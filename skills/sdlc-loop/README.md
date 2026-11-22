@@ -51,9 +51,9 @@ Each iteration delivers one thin slice:
 
 Phases 1 and 2 are revisited only if the retro queued something for them.
 
-Release runs a final whole-branch review and a security pass, then a skeptic tries to disprove each BLOCKER. Confirmed findings go back into the loop as another iteration. When clean, it writes `release.md` and asks before pushing.
+Release runs a final whole-branch review and a security pass (skipped only when the architect, or you at the design gate, said the work adds no attack surface), then a skeptic tries to disprove each BLOCKER. Confirmed findings go back into the loop as another iteration. When clean, it writes `release.md` and asks before pushing.
 
-Code is held to your patterns first (`PAT-n`), then project rules, then the surrounding code, then a per-language reference. Patterns are captured from you as the work goes, and only after you confirm them. The loop stops and asks you if the iteration limit is reached, an iteration verifies nothing new, the backlog grows two iterations running, requirements contradict, or a check can't be run.
+Code is held to your patterns first (`PAT-n`), then project rules, then the surrounding code, then a per-language reference. Patterns are captured from you as the work goes, and only after you confirm them. The loop stops and asks you if the iteration limit is reached, an iteration verifies nothing new, the must-do backlog grows two iterations running, requirements contradict, or a check can't be run.
 
 Models: `opus` for design, per-slice review, release passes and skeptics; `sonnet` for the engineer and tester. `fable` is used only if you pass it in `--models`. A stuck item gets a fresh `opus` engineer for the third fix round.
 
@@ -68,6 +68,7 @@ Models: `opus` for design, per-slice review, release passes and skeptics; `sonne
 
 - Nothing is pushed and no PR is opened without your go-ahead. `--auto` does not cover this.
 - If the working tree has uncommitted changes, it asks whether they belong to this work and stages only files the work touched.
+- The work directory is added to `.git/info/exclude`, so its files can't end up in a commit by accident. At Release it asks whether you want them committed.
 - It does not install new tools without asking; a missing scanner category is reported as `none`.
 - Reviewers, the security reviewer and skeptics are read-only. The tester edits test files only.
 - Existing patterns are never edited or dropped without asking.

@@ -11,11 +11,12 @@ The ledger. Update it whenever the phase changes, and read it first when resumin
 ```markdown
 # <work>: state
 
-- **Branch:** `sdlc/<slug>` (base: `<default branch>`)
+- **Branch:** `sdlc/<slug>` (base: `<default branch>`, or `<sha>` when the run started on a branch that already existed)
 - **Iteration:** 2 of max 5
 - **Phase:** 5 Verify (fix round 1 of 3)
 - **Gates:** requirements ✅ approved · design ✅ approved · release ⏳
 - **Mode:** interactive | --auto
+- **Left alone:** none | <files with uncommitted changes that aren't part of this work; never staged>
 
 ## Checks
 - test: `<command>`
@@ -117,6 +118,7 @@ Written by the architect. The sections are listed in the architect brief in [rol
 No separate design needed: <reason, e.g. "single-file change following the existing handler pattern in `api/orders.py`">.
 
 No new attack surface: <reason, e.g. "no new input, endpoint, permission, secret, or stored data">.
+Stated by the driver: confirmed by the user at the design gate | not confirmed, so the security pass at Release still runs.
 ```
 
 ---

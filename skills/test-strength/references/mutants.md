@@ -202,12 +202,14 @@ python3 <skill dir>/scripts/mutate.py summary --mutants <work>/mutants.jsonl --o
 ```
 
 - `check` confirms every mutant applies. Fix or drop those that don't before running.
-- `run` runs each distinct command once on the unmutated tree first. Then, one mutant at a time, it applies the edit, runs the build and the covering tests with the timeout, and restores the file, checking it byte for byte. It refuses a repository's main working tree. Running it again with the same `--out` resumes, so a budget that runs out can be extended later.
+- `run` runs each distinct command once on the unmutated tree first. Then, one mutant at a time, it applies the edit, runs the build and the covering tests with the timeout, and restores the file, checking it byte for byte. It refuses a repository's main working tree. Running it again with the same `--out` resumes, so a budget that runs out can be extended later. A resumed run first restores a file that a killed run left mutated, retries `error` rows and failed baselines, and skips the rest.
+- A foreground command is cut off after ten minutes at most. Start a longer run as a background command, or run it in slices of `--budget 8` with the same `--out` until the whole budget is spent.
+- An `error` row is not a result: the mutant didn't apply, or its command fails or hangs on the unmutated tree (`--baseline-timeout`, 900 seconds by default). Fix it and run again.
 - `summary` prints the per-file table for `3-mutants.md`.
 - Exit code 2 means a file couldn't be restored. Stop, and look at the tree before anything else runs in it.
 - The killing test is in each result's `tail`. Read it: a mutant "killed" by an import error or a fixture crash was killed by accident. Re-check that its build ran.
 
-**Parallel.** One scratch tree per group (`git worktree add --detach <work>/tree-<group> <sha>`), one `mutate.py run` per tree with its own `--out`, and the files of different groups never overlap. Only run groups at the same time when their tests share no database, port, temp path, cache directory or container. Merge the result files before `summary`.
+**Parallel.** One scratch tree per group (`git worktree add --detach <work>/tree-<group> <sha>`), one `mutate.py run` per tree with its own files (`--mutants <work>/mutants-<group>.jsonl --out <work>/results-<group>.jsonl`), mutant IDs that don't repeat across groups, and the files of different groups never overlap. Only run groups at the same time when their tests share no database, port, temp path, cache directory or container. Join the groups' mutants files into `mutants.jsonl` and their result files into `results.jsonl` before `summary`.
 
 **Output contract for `3-mutants.md`** (or `3-mutants-<group>.md`):
 

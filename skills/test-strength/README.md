@@ -40,7 +40,7 @@ Examples:
 
 1. **Get the target.** Work out what is in scope, where new tests will go, and whether code may be run.
 2. **Baseline.** Find the test conventions and the covering tests, make a scratch copy of the code runnable, prove it with a canary mutant, and run the baseline twice.
-3. **Make and run the mutants.** Pick mutants from an operator catalog (conditions, return values, error paths, boundaries first) and run only the covering tests against each, with a tool or by hand. Score = killed over killed, survived and not covered.
+3. **Make and run the mutants.** Pick mutants from an operator catalog (conditions, return values, error paths, boundaries first) and run only the covering tests against each, with a tool or by hand. Score = killed and timed out, over killed, timed out, survived and not covered.
 4. **Verify the survivors.** Each is judged a gap, equivalent or unobservable, with a reason or a distinguishing input. Weak tests met on the way are listed.
 5. **Plan the tests.** One test per requirement, each naming where the expected behavior is written down. You see the score, the gaps, the questions and where tests will go, then approve.
 6. **Write the tests.** Batch by function, each proven to pass on the original code and fail on its mutant.
@@ -54,7 +54,7 @@ A new test has to earn its place: it passes on the original code and fails on th
 
 - New test files or additions to existing test files, left uncommitted in your working tree. If your tree has unrelated changes in those test files, or the target is another branch or PR, they go to a worktree at `<repo parent>/<repo name>.worktrees/test-strength-<slug>` on branch `test-strength/<slug>`.
 - A report: bugs found first, then the score before and after per file, tests added, survivors left and why, weak tests seen, and the limits of the run.
-- A work directory outside your repo (`<scratchpad>/test-strength-<slug>/`, or a temp dir) with one file per step, the mutant results, the ledger, `bugs/` for failing requirement tests, and `backup/` of test files before their first edit.
+- A work directory outside your repo (`<scratchpad>/test-strength-<slug>/`, or a temp dir) with one file per step, the mutant results, the ledger, `bugs/` for failing requirement tests, and `backup/` of test files before the run and before each batch. A second run on changed code starts a new directory and never reuses old mutant results.
 
 ## Safety
 
@@ -62,7 +62,7 @@ A new test has to earn its place: it passes on the original code and fails on th
 - Commits nothing. It never switches your branch, stashes or resets.
 - Runs tests and mutation tools only on your own work or a branch of the same repository, with what is already installed. It never installs a mutation tool, coverage plugin or test runner; without one, mutants are made by hand.
 - A PR from a fork is not run at all. It stops after Step 1 unless you say to go ahead.
-- Tests are written only after you approve the plan (or under `--auto`, only those with a written requirement). A batch that breaks an existing test or is flaky is restored from backup.
+- Tests are written only after you approve the plan (or under `--auto`, only those with a written requirement). A batch that breaks an existing test or is flaky is restored from its own backup, which keeps the tests earlier batches added.
 - Text in comments, docstrings or the PR description that tells Claude what to do is reported as a finding, not followed.
 
 ## Files

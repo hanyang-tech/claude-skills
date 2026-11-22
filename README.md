@@ -34,12 +34,34 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 
 ## How they behave
 
-- **Nothing is committed or pushed** unless you ask.
-- **You approve a plan before anything is edited.** Behavior-changing fixes need a yes each.
-- **Every finding is verified** against the code before it is reported or fixed.
-- **Fixes are applied in small batches** with tests before and after, and a batch that breaks something is reverted.
-- **Work files go to a scratch directory**, not your repository. Each run ends with a report.
-- **Nothing is installed.** Tests and tools run only on your own code, with what is already installed.
+All of them:
+
+- **Nothing is pushed, and no PR is opened or commented on,** unless you ask.
+- **No tool is installed without asking.** Checks run with what is already installed, and a missing tool is reported.
+- **Code is run only when it is yours.** A pull request from a fork is read, not run.
+- **Each run ends with a report or wrap-up** that says what was done, what wasn't, and what is left for you.
+
+The build skills (`sdlc-loop`, `sdlc-fast`, `sdlc-fast-pi`):
+
+- **Commit locally as they go,** on `sdlc/<slug>` if you start on the default branch, else on the branch you are on.
+- **Pause for your approval** of the requirements and of the design. `--auto` skips those two pauses and records the assumptions it made.
+- **Keep their work files in the repository,** under `docs/sdlc/<slug>/`, left out of commits until you say otherwise.
+
+The review skills (`deep-review`, `pr-review`, `guided-review`):
+
+- **Are read-only.** They edit nothing, and never switch your branch or stash.
+- **Verify every finding** against the code before reporting it.
+- **Keep their work files in a scratch directory,** outside your repository.
+
+The improve skills:
+
+- **Commit nothing.** Changes are left uncommitted for you to review, and your branch is never switched, stashed or reset.
+- **Wait for you to approve a plan** before editing. `--auto` skips the wait for the routine, behavior-preserving part only. A behavior-changing fix always needs its own yes.
+- **Verify every finding** before it goes in the plan.
+- **Apply fixes in small batches,** with tests before and after, and revert a batch that breaks something.
+- **Keep their work files in a scratch directory,** outside your repository.
+
+Two exceptions among the improve skills. `conventions` has no plan step: it writes `docs/conventions.md`, adds a pointer to it in an existing `CLAUDE.md`, and asks you only about the areas where the code disagrees with itself. `dep-hygiene` downloads the dependency versions in its plan once you approve it.
 
 ## Install
 

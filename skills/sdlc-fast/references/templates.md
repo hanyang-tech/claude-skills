@@ -11,11 +11,12 @@ The ledger. Update it whenever a lane's phase changes, and read it first when re
 ```markdown
 # <work>: state
 
-- **Branch:** `sdlc/<slug>` (base: `<default branch>`)
+- **Branch:** `sdlc/<slug>` (base: `<default branch>`, or `<sha>` when the run started on a branch that already existed)
+- **Stashed at setup:** none | `<stash name>`: the user's unrelated changes, to restore when the run ends
 - **Iteration:** 2 of max 5
 - **Lanes:** 2a 5 Verify (delta round 1 of 3) · 2b 6 Integrate · 2c 4 Build
 - **Gates:** requirements ✅ approved · design ✅ approved · release ⏳
-- **Mode:** interactive | --auto · verify: auto | full | light
+- **Mode:** interactive | --auto · verify: auto | full
 - **Work directory:** `<dir>` · in `.git/info/exclude`: yes | outside the repo
 
 ## Checks
@@ -135,6 +136,7 @@ When no design is needed and no trust boundary is crossed:
 No separate design needed: <reason, e.g. "single-file change following the existing handler pattern in `api/orders.py`">.
 
 No new attack surface: <reason, e.g. "no new input, endpoint, permission, secret, or stored data">.
+Stated by the driver: confirmed by the user at the design gate | not confirmed, so the security pass at Release still runs.
 ```
 
 ---

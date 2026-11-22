@@ -8,10 +8,11 @@ This file has the work-file formats for Steps 1 and 2, the doc template, the CLA
 
 ```
 Repository: <path> · scope: <whole | dir>
+Measured at: <branch> · <head sha> · uncommitted changes: none | <n> files
 Languages: <language: n files, …>
 Areas: <top-level areas and what each is>
 Written rules: <file: what it covers, one line each, or none>
-Existing doc: <path, or none> · mode: new | update
+Existing doc: <path, or none> · written by this skill: yes | no · mode: new | update | new, beside the existing one
 Tools: formatter <cmd> · linter <cmd> · types <cmd> · tests <cmd> · boundaries <tool or none>
 Doc goes to: <path> · CLAUDE.md: <exists at path | none>
 Mode: inline | agents
@@ -34,7 +35,7 @@ Write the doc in this shape. Leave out a section only when it would be empty. Us
 ```markdown
 # Conventions
 
-How code in this repository is written, measured from the code on <date>.
+How code in this repository is written, measured from the code on <date> at `<short sha>`.
 Each convention says how widely it holds:
 - **established** (80%+) is what to do.
 - **prevailing** (60–80%) is the default, with exceptions the code shows.

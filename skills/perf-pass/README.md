@@ -52,9 +52,9 @@ Fix classes: **P** preserves behavior (a set instead of a list, an eager load, a
 
 ## What you get
 
-- Kept fixes as uncommitted changes in your working tree. If your tree has unrelated changes in those files, or the target is another branch or PR, they go to a worktree at `<repo parent>/<repo name>.worktrees/perf-pass-<slug>` on branch `perf-pass/<slug>`.
+- Kept fixes as uncommitted changes in your working tree. If your tree has uncommitted changes that aren't the target, it asks before measuring anything whether to work on the code with them or on the last commit. For the last commit, or a target on another branch or PR, they go to a worktree at `<repo parent>/<repo name>.worktrees/perf-pass-<slug>` on branch `perf-pass/<slug>`.
 - A report: a before-and-after table (median, spread, peak memory, query counts), where the time goes before and after, each fix kept and each discarded with its numbers, behavior changes applied, suspected issues not measured, recommendations, and limits such as assumed sizes.
-- A work directory outside your repo (`<scratchpad>/perf-pass-<slug>/`, or a temp dir) with one file per step, the ledger, the benchmark scripts and every run's JSON in `bench/`, profiles in `prof/`, and backups.
+- A work directory outside your repo (`<scratchpad>/perf-pass-<slug>/`, or a temp dir) with one file per step, the ledger, the benchmark scripts and every run's JSON in `bench/`, profiles in `prof/`, backups, and `fixes.diff` (only what the run changed). A later run gets its own directory and measures its own baseline.
 
 ## Safety
 

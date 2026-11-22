@@ -17,7 +17,8 @@
 # longest single command pi is expected to run.
 #
 # Prints, after pi's own output:
-#   PI_RUN: exit=<code> duration=<s>s report=present|missing session=<file>
+#   PI_RUN: exit=<code> duration=<s>s report=present|unchanged|missing session=<file>
+#   (unchanged: the report was there before the run and this run did not change it)
 #   PI_CHANGED:
 #   <git status --porcelain lines for --cwd's repository, without the work directory>
 # Exit 124: stopped at --timeout-min. Exit 125: stopped by --idle-min.
@@ -68,6 +69,8 @@ args=(-p --no-approve --session-dir "$sessions" "${session_args[@]}"
 [ -n "$thinking" ] && args+=(--thinking "$thinking")
 
 start=$(date +%s)
+# What the report held before the run, to tell a report this run wrote from an old one.
+report_before=$([ -s "$report" ] && cksum < "$report")
 cd "$cwd" || exit 2
 stopped="$pi_dir/.stopped.$$"
 rm -f "$stopped"
@@ -108,7 +111,10 @@ rm -f "$stopped"
 
 end=$(date +%s)
 [ -z "$session_file" ] && session_file=$(find_session)
-[ -s "$report" ] && rstate=present || rstate=missing
+if [ ! -s "$report" ]; then rstate=missing
+elif [ -n "$report_before" ] && [ "$(cksum < "$report")" = "$report_before" ]; then rstate=unchanged
+else rstate=present
+fi
 
 echo
 [ "$code" = 124 ] && echo "pi-run.sh: stopped after ${timeout_min} min (--timeout-min)"

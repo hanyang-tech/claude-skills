@@ -113,7 +113,7 @@ RECLASSIFIED: <step: old → new class and why, or none>
 
 **Plan rules.**
 1. One sequence per file. Coupled files that a step changes together share a sequence.
-2. Order: the safety net (S0), then steps inside functions (rename locals, guard clauses, extract function), then between functions (parameter object, lookup table, pass state as parameter, separate I/O), then between files (move, split module). Later steps build on earlier ones.
+2. Order: the safety net (S0), then steps inside functions (rename, guard clauses, extract function, lookup table), then between functions (consolidate duplicates, inline, parameter object, pass state as parameter, separate I/O, polymorphism), then between files (move, split module). The names are the catalog's in Part 4 of the diagnosis reference. Later steps build on earlier ones.
 3. One refactoring per step. A step that touches more than a few hundred lines is split.
 4. Each step names the tests that check it and the steps it depends on, so a revert can skip what depends on it.
 5. B steps are listed separately, each with what changes and who is affected, and each needs its own yes.
@@ -124,7 +124,7 @@ RECLASSIFIED: <step: old → new class and why, or none>
 # Hotspots plan — <repo> <scope>
 
 Chosen: <paths> · changes go to <the working tree | worktree path and branch | nowhere: report only>
-Baseline: tests <pass>/<fail> (<n> already failing) · lint <n> · types <n>
+Baseline: tests <pass>/<fail> (<n> already failing) | none: <why> · lint <n> · types <n>
 
 ## <path> — why it costs
 <two or three lines: the confirmed findings, with the history evidence>
@@ -155,8 +155,8 @@ Keep excerpts to the lines that change, plus one line of context.
 **Applying.**
 
 Before the first edit:
-- Confirm the files are as Step 3 read them: the same head sha, and `git diff --stat` or file hashes unchanged. If something moved, diagnose that file again before editing it.
-- In a worktree, create it with `git worktree add -b hotspots/<slug> <path> HEAD` and work only there.
+- Confirm the files are as Step 3 read them: `HEAD` is the commit in `1-target.md`, and `shasum -c <work>/files.sha` passes. If something moved, diagnose that file again before editing it, and record its new hash.
+- In a worktree (made at the end of Step 2), work only there.
 
 For each step:
 1. **Back up.** Copy each file to `<work>/backup/<path>` the first time the run touches it, and to `<work>/backup/step-<n>/<path>` before this step.

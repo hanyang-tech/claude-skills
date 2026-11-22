@@ -16,7 +16,7 @@ Part 1 is for reading the ranking (Step 2). Part 2 is the cost signals each chos
 
 **The columns.** `commits` is churn in the window. `bugfix` counts commits whose subject matches `fix|bug|hotfix|revert|regression`. `churned` is lines added plus deleted. `lines` is non-blank, non-comment lines. `indent` is the sum of indentation depth over those lines, a whitespace-complexity proxy that tracks cyclomatic complexity well within one language. `funcs`, `max_func` and `max_nest` come from lines that look like a function's first line: their count, the longest such block, and the deepest nesting inside one. They are approximate. Read the file before quoting them.
 
-**The score** is `churn^w × indent × (1 + bugfix)`, each divided by the largest in scope, with `w = 1`, or `0.5` for a young history. A file needs both churn and complexity to rank high. Bug fixes can at most double the score.
+**The score** is `churn^w × size × (1 + bugfix)`, where size is `indent + lines` (a line at depth 0 counts once, deeper lines more, so a flat file still has a size), each divided by the largest in scope, with `w = 1`, or `0.5` for a young history. A file needs both churn and complexity to rank high. Bug fixes can at most double the score.
 
 **Reading it.**
 - **High on both, with bug fixes:** the classic hotspot. Rank it first.
@@ -82,14 +82,14 @@ Three bug fixes in one function's lines in a year is a stronger finding than any
 - **Looks like:** the same block in two or more places, with small differences. A fix that had to be made twice: the same commit touching both copies, or one copy fixed and the other not.
 - **Evidence:** each copy's location and a short diff between them. The commits that changed one copy but not the other. `jscpd`, `pylint --enable=duplicate-code` or `dupl` output, if installed.
 - **Not a cost when:** the copies are meant to diverge, such as two API versions, or sit across a boundary that must not share code.
-- **Steps:** extract function, then call it from each copy. Unify only where the differences are parameters.
+- **Steps:** consolidate duplicates: extract function, then call it from each copy. Unify only where the differences are parameters.
 
 ### COUP — Temporal coupling
 
 - **Looks like:** a coupled pair from the ranking. A change in this file that keeps needing a change in another. Shared knowledge, such as a magic string, a field order or a protocol, known in both places.
 - **Evidence:** the pair, its count and share, two or three commits that touched both, and the knowledge they share (`path:line` in each).
 - **Not a cost when:** the pair is a file and its test, an interface and its implementation, or a feature that landed once across both.
-- **Steps:** move to where it's used, introduce a shared constant or type, extract function into the module both use.
+- **Steps:** move to where it's used (the shared constant or type goes to the module both files use), or extract function into that module.
 
 ### STATE — Hidden global state
 

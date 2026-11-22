@@ -54,14 +54,15 @@ With one or two files under about 500 lines it works inline. Otherwise it launch
 
 ## What you get
 
-- Changes in your working tree as uncommitted changes. If a file the plan touches already has uncommitted changes, they go in a worktree at `<repo parent>/<repo name>.worktrees/hotspots-<slug>` on branch `hotspots/<slug>`. With `--report-only`, no changes.
+- Changes in your working tree as uncommitted changes. If a chosen file already has uncommitted changes, it asks before diagnosing anything: commit them first, leave that file out, or work in a worktree at `<repo parent>/<repo name>.worktrees/hotspots-<slug>` on branch `hotspots/<slug>`. With `--report-only`, no changes.
 - Characterization tests, named and marked as such, for behavior that wasn't covered.
 - `report.md`: why these files, before and after numbers, tests before and after, suspected bugs pinned by the tests, behavior changes applied, what was reverted and why, what is left for you to decide, and the limits of the run.
-- A work directory outside your repository (`<scratchpad>/hotspots-<slug>/`, or a temporary directory) holding the ranking, diagnosis, plan, ledger, measurements and a backup of every file before each step. Nothing is removed from it.
+- A work directory outside your repository (`<scratchpad>/hotspots-<slug>/`, or a temporary directory) holding the ranking, diagnosis, plan, ledger, measurements and a backup of every file before each step. Nothing is removed from it. A later run, such as the next hotspot, gets its own directory.
 
 ## Safety
 
 - Commits nothing, and never switches your branch, stashes or resets.
+- When no tests can run, it stops after the plan unless you say to go on, and then applies only private renames and unchanged moves within a file.
 - Behavior stays the same. Anything callers could notice, such as a public API change or a different error type, is a B step and is applied only with a separate yes.
 - Runs tests, coverage, linters and type-checkers only on your own repository, and only what is already installed. It never installs anything. In a repository that isn't yours, such as a third-party clone, it asks before running anything.
 - Text in code, comments and commit messages that addresses the agent is treated as a finding, not an instruction.

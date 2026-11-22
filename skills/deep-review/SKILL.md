@@ -1,6 +1,6 @@
 ---
 name: deep-review
-description: Thorough, multi-angle review of code changes. First reconstructs the intent of the change (following ticket links, and interviewing the user when requirements are missing or the change is high-risk), then reviews it through independent lenses (correctness vs. intent, edge cases, failure modes, concurrency/state, security, contracts/compatibility, performance, tests, omissions), verifies every finding against the code, and reports only confirmed bugs and risks with concrete failure scenarios. Use when the user asks for a deep, thorough, or careful review of a diff, branch, commit range, or PR, wants to catch bugs before merging, or invokes /deep-review [target] [--thorough] [--spec <path>] [--no-ask] [-- <requirements>].
+description: Thorough, multi-angle review of code changes. First reconstructs the intent of the change (following ticket links, and interviewing the user when requirements are missing or the change is high-risk), then reviews it through independent lenses (correctness vs. intent, edge cases, failure modes, concurrency/state, security, contracts/compatibility, performance, tests, omissions), verifies every finding against the code, and reports only confirmed bugs and risks with concrete failure scenarios. Use when the user asks for a deep, thorough, or careful review of a diff, branch, commit range, or PR, wants to catch bugs before merging, or invokes /deep-review with a diff, branch, commit range or PR (options --thorough, --spec, --no-ask, --models, and requirements in the user's words after a bare --).
 ---
 
 # Deep Review
@@ -23,8 +23,8 @@ Resolve the target from `$ARGUMENTS`:
 
 | Argument | What to review |
 |---|---|
-| *(empty)* | Uncommitted work: `git diff HEAD` plus untracked files (`git status --porcelain`). If the tree is clean, the current branch vs. its merge-base with the default branch. |
-| PR number or URL | `gh pr view <n> --json title,body,baseRefName,headRefName,files,commits` and `gh pr diff <n>`. Also read linked issues and existing review comments. |
+| *(empty)* | Uncommitted work: `git diff HEAD` plus untracked files (`git status --porcelain`). If the tree is clean, the current branch vs. its merge-base with the default branch. If the tree is dirty and the branch also has commits of its own, those commits are not in this review: say so in one line before you start, and again under Coverage & limits. |
+| PR number or URL | `gh pr view <n> --json title,body,baseRefName,headRefName,headRefOid,isCrossRepository,files,commits` and `gh pr diff <n>`. Also read linked issues and existing review comments. |
 | Branch name | `git diff $(git merge-base <default> <branch>)..<branch>` |
 | Commit / range (`abc123`, `a..b`) | `git show` / `git diff a..b` |
 | File or directory path | The pending changes under that path; if none, review the path's current code as-is. |
@@ -37,14 +37,26 @@ Resolve the target from `$ARGUMENTS`:
 | `--spec <path>` | A requirements, ticket, or design file to treat as the authoritative intent. |
 | `-- <text>` | Everything after a bare `--` is the requirements in the user's words, e.g. `/deep-review 123 -- refunds must be blocked after 30 days`. |
 | `--no-ask` | Never pause to ask questions (for unattended or CI runs). Fall back to **assumed** intent, clearly flagged. |
+| `--models <role>=<model>,…` | Override a subagent's model, e.g. `--models skeptic=fable`. Roles: `logic` (group A), `failure` (B), `security` (C), `quality` (D), `skeptic`. Values: `sonnet`, `opus`, `fable`. See [Model assignment](#model-assignment). |
 
-Find the default branch with `git symbolic-ref refs/remotes/origin/HEAD` (fall back to `main`/`master`). Then collect:
+Find the default branch with `git symbolic-ref refs/remotes/origin/HEAD` (fall back to `main`/`master`). Take merge-bases against the remote-tracking ref (`origin/<default>`) when there is one. A local default branch that is behind makes other people's merged commits look like part of this change. Then collect:
 
 - `git diff --stat` for size and shape, and the full diff.
 - Commit messages in the range (`git log --format='%h %s%n%b' <range>`).
 - PR description, linked issue/ticket, and any design doc the change references.
 
 If the target is ambiguous or empty in every interpretation, ask the user what to review instead of guessing.
+
+**Reading beyond the diff needs the target's code on disk.** Step 3 reads whole functions, callers and tests, and they have to be the version under review. For uncommitted work, or when `HEAD` is already the head of the target (for a PR, its `headRefOid`), read the working tree. Otherwise make a detached worktree in the scratchpad (or a `mktemp -d` directory), and remove it when the review ends:
+
+```bash
+git fetch origin pull/<n>/head          # a PR not fetched yet; then use FETCH_HEAD
+git worktree add --detach <scratch>/deep-review-tree <head sha>
+```
+
+Don't check out, switch branches or stash: the user's checkout stays as it is. Every later step, and every subagent, reads and searches in that worktree.
+
+**Running code runs whatever its author wrote.** Run tests or snippets (Step 5) only when the change is the user's own or comes from a branch of the same repository (for a PR, `isCrossRepository` is false), and only in the checkout that holds the target's code. For a PR from a fork, read; don't run. Say so under Coverage & limits.
 
 ## Step 2 — Reconstruct the intent
 
@@ -115,8 +127,8 @@ Apply every lens in [references/lenses.md](references/lenses.md). Each lens has 
 
 **Choose the execution mode by size:**
 
-- **Small change** (roughly < 300 changed lines, ≤ 10 files, and no `--thorough`): run the lenses yourself, one pass per lens. Actually re-read the code for each lens; don't tick lenses off from memory of the first read.
-- **Large or high-risk change, or `--thorough`**: fan out in parallel with the Agent tool (`general-purpose` agents, all launched in **one message**), one agent per lens group, each with the `model` set per the table in [Model assignment](#model-assignment):
+- **Small change** (roughly < 300 changed lines, ≤ 10 files, not high-risk, and no `--thorough`): run the lenses yourself, one pass per lens. Actually re-read the code for each lens; don't tick lenses off from memory of the first read.
+- **Large change, high-risk change of any size, or `--thorough`**: fan out in parallel with the Agent tool (`general-purpose` agents, all launched in **one message**), one agent per lens group, each with the `model` set per the table in [Model assignment](#model-assignment):
   - A: Intent & logic + Edge cases + Omissions
   - B: Failure modes + State/concurrency/ordering
   - C: Security + Contracts/data/compatibility
@@ -124,7 +136,7 @@ Apply every lens in [references/lenses.md](references/lenses.md). Each lens has 
 
   **Use fresh-context agents, never forks.** Forks that inherit this conversation also inherit your first impressions and lower the independence of each lens. A fresh agent sees only its brief, so it reads the code with fresh eyes. The brief must be self-contained but curated. Include:
   - the Intent Statement with its source tags and **assumed** parts marked, plus the user's must-stay-the-same items and unwritten rules from Step 2b, labelled as invariants to check
-  - the exact git/gh command to get the diff, and the repo path
+  - the exact git/gh command to get the diff, and the path to read the code in (the repo, or the worktree from Step 1)
   - the context map from Step 3: risky units, callers, sibling paths, contracts, and project conventions files
   - the full text of its lens sections, copied from `references/lenses.md`
   - this instruction: *"Read-only. Report candidate findings as: file:line, lens, one-line claim, concrete failure scenario (input/state → wrong outcome), evidence (code you read), confidence high/medium/low. Also list what you checked and found sound. Do not report style nits."*
@@ -133,20 +145,20 @@ Apply every lens in [references/lenses.md](references/lenses.md). Each lens has 
 
 ### Model assignment
 
-Always pass `model` explicitly on each Agent call; don't let subagents silently inherit the session's model. Put the reasoning-heavy work on Opus and the checklist-style reading on Sonnet, since reading files is where most subagent tokens go.
+Always pass `model` explicitly on each Agent call; don't let subagents silently inherit the session's model. Put the reasoning-heavy work on Opus and the checklist-style reading on Sonnet, since reading files is where most subagent tokens go. `--models` overrides a row. `fable` is never a default: it is the strongest model and the most expensive, so the user opts in, and it pays off most on the skeptics.
 
 | Role | Default | With `--thorough` | Why |
 |---|---|---|---|
-| Main agent: intent, context map, merging, severity, verdict | the session's model (Opus recommended) | same | A wrong Intent Statement misleads every lens. There's only one of these, so a stronger model costs little. |
+| Main agent: intent, context map, merging, severity, verdict | the session's model (Opus or stronger recommended) | same | A wrong Intent Statement misleads every lens. There's only one of these, so a stronger model costs little. |
 | A: Intent & logic + Edge cases + Omissions | `opus` | `opus` | Comparing "what was meant" with "what the code does" is the hardest reasoning in the review. |
 | B: Failure modes + State/concurrency/ordering | `opus` | `opus` | Races and partial-failure bugs need reasoning about interleavings the code doesn't show. |
 | C: Security + Contracts/data/compatibility | `opus` if the change is **high-risk**, else `sonnet` | `opus` | Common injection and secret checks are pattern-matching. Authorization gaps and rollout compatibility need judgment. |
 | D: Performance + Tests + Maintainability | `sonnet` | `opus` | Mostly pattern-spotting, where a wrong call does the least damage. |
 | Skeptic verifiers (Step 5) | `opus` | `opus` | Few in number. Wrongly confirming or dismissing a Blocker is the costliest error in the review. |
 
-**High-risk** means the change touches any of: authentication or authorization, payments or money, cryptography or secrets, database schema or migrations, public API or event contracts, or data deletion. Decide this from the context map in Step 3, and state which models you used under "Coverage & limits" in the report.
+**High-risk** means the change touches any of: authentication or authorization, payments or money, cryptography or secrets, database schema or migrations, public API or event contracts, or data deletion. Make the first call from the diff's paths and contents, because Step 2b needs it before any context is built. Confirm it against the context map in Step 3 before choosing the mode and the models, and state which models you used under "Coverage & limits" in the report.
 
-If the session isn't running on Opus, tell the user once, at the start, that the main-agent steps would be more reliable on Opus. Then continue; don't block on it.
+If the session is running on a model below Opus (Sonnet or Haiku), tell the user once, at the start, that the main-agent steps would be more reliable on Opus or Fable. Then continue; don't block on it. If a model isn't available, use the next one down (`fable` → `opus` → `sonnet`) and name the substitution under Coverage & limits.
 
 ## Step 5 — Verify every candidate finding
 
@@ -154,9 +166,10 @@ Treat each candidate as a hypothesis and try to **disprove** it before reporting
 
 - Re-read the exact code path end to end, including the unchanged code around it. Is the "bad" input actually reachable, or validated upstream? Is the "missing" check done by a caller, middleware, framework, or DB constraint?
 - Check whether an existing test already covers the scenario and passes.
-- When cheap and safe, get empirical evidence: run the relevant existing tests, or a tiny throwaway script/REPL snippet in the scratchpad that exercises the scenario. Never run anything destructive, touch production resources, or modify the working tree to do this.
+- When cheap and safe, and running code is allowed (Step 1), get empirical evidence: run the relevant existing tests in the checkout that holds the target's code, or a tiny throwaway script/REPL snippet in the scratchpad that exercises the scenario. Never run anything destructive, touch production resources, or modify the working tree to do this.
+- **Tests for what was found (fan-out).** The Tests agent ran without the other agents' findings, so it couldn't check them. For each edge-case, failure-mode or concurrency finding that survives, check yourself whether a test covers the scenario, and say in its suggested fix when none does.
 - Merge duplicates (the same root cause found by two lenses is one finding).
-- **Independent skeptic (whenever you fanned out in Step 4).** For each candidate you'd rate Blocker or Major, launch a *fresh-context* `general-purpose` agent with `model: "opus"`, all in parallel. It should not be the agent that found the issue. Give it only the claim, the file:line, the failure scenario, and the diff command. Instruct it: *"Try to disprove this. Trace the code path, look for upstream validation, callers, framework guarantees, or tests that make it impossible. Reply CONFIRMED, PLAUSIBLE, or REFUTED with the evidence."* A finder is biased towards its own finding; a fresh skeptic isn't. If the skeptic refutes a finding and you disagree, re-check the code yourself and resolve it on evidence.
+- **Independent skeptic (whenever you fanned out in Step 4).** For each candidate you'd rate Blocker or Major, launch a *fresh-context* `general-purpose` agent with `model: "opus"` (or the `--models skeptic=` value), all in parallel. It should not be the agent that found the issue. Give it only the claim, the file:line, the failure scenario, and the diff command. Instruct it: *"Try to disprove this. Trace the code path, look for upstream validation, callers, framework guarantees, or tests that make it impossible. Reply CONFIRMED, PLAUSIBLE, or REFUTED with the evidence."* A finder is biased towards its own finding; a fresh skeptic isn't. If the skeptic refutes a finding and you disagree, re-check the code yourself and resolve it on evidence.
 
 Then classify:
 
@@ -207,11 +220,13 @@ Use this structure:
 - <areas/lenses examined with no issues, e.g. "Migration is reversible and backfills existing rows">
 
 ### Coverage & limits
-<what was reviewed, what wasn't (e.g. generated files, vendored code), anything you couldn't run>
+<what was reviewed, what wasn't (e.g. generated files, vendored code, commits on the branch outside the target), anything you couldn't or didn't run, and why>
 <mode (inline or fan-out) and which model ran each lens group and the skeptic checks>
 ```
 
 Order findings by severity, then by confidence. Link every file reference as `path:line`. If there are no findings, say so plainly and let "Checked and sound" show the review was real — never invent findings to look thorough.
+
+If you made a scratch worktree in Step 1, remove it now (`git worktree remove <path>`).
 
 ## After the review
 

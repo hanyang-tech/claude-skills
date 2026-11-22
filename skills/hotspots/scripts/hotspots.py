@@ -21,8 +21,9 @@ Columns (TSV):
   funcs      lines that open a function-like block of 2+ lines (approximate)
   max_func   longest such block, in lines (roughly the longest function)
   max_nest   deepest nesting inside one function, relative to its first line
-  score      churn_n ** w * indent_n * (1 + bugfix_n); each _n is the value
-             divided by the largest in scope; w = 1, or 0.5 for a young history
+  score      churn_n ** w * size_n * (1 + bugfix_n); size = indent + lines, so a
+             flat file still has a size; each _n is the value divided by the
+             largest in scope; w = 1, or 0.5 for a young history
 
 Coupling: pairs of files changed in the same commit at least --min-coupling
 times. Commits touching more than --max-commit-files files (bulk renames,
@@ -58,17 +59,20 @@ TEST_NAME = re.compile(
     r"(^test_.*\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$|Tests?\.(java|kt|cs|swift)$"
     r"|_spec\.rb$|_test\.rb$|^conftest\.py$)"
 )
-BUGFIX = re.compile(r"(?<![a-z])(fix|bug|hotfix|revert|regression)", re.I)
+BUGFIX = re.compile(r"(?<![a-z])(fix(?!ture)|bug|hotfix|revert|regression)", re.I)
 COMMENT = re.compile(r"^\s*(#|//|/\*|\*|--|;|%)")
 YOUNG_DAYS = 90
 YOUNG_COMMITS = 50
 
 
 def git(repo, *args):
-    return subprocess.run(
-        ["git", "-C", repo, *args], capture_output=True, text=True, check=True,
-        errors="replace",
-    ).stdout
+    try:
+        return subprocess.run(
+            ["git", "-C", repo, *args], capture_output=True, text=True, check=True,
+            errors="replace",
+        ).stdout
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"git {' '.join(args[:2])} failed in {repo}: {e.stderr.strip()}")
 
 
 def is_test(path):
@@ -262,10 +266,12 @@ def main():
         if not group:
             return []
         mx = lambda k: max(r[k] for r in group) or 1
-        mc, mi, mb = mx("commits"), mx("indent"), mx("bugfix")
+        mc, mb = mx("commits"), mx("bugfix")
+        ms = max(r["indent"] + r["lines"] for r in group) or 1
         w = 0.5 if young else 1.0
         for r in group:
-            r["score"] = (r["commits"] / mc) ** w * (r["indent"] / mi) * (1 + r["bugfix"] / mb)
+            size = (r["indent"] + r["lines"]) / ms
+            r["score"] = (r["commits"] / mc) ** w * size * (1 + r["bugfix"] / mb)
         return sorted(group, key=lambda r: (-r["score"], -r["bugfix"], -r["commits"], r["path"]))
 
     cols = ["commits", "bugfix", "authors", "churned", "lines", "indent", "funcs", "max_func",
@@ -297,6 +303,9 @@ def main():
     if not strong:
         print("(none)")
 
+    if git(repo, "rev-parse", "--is-shallow-repository").strip() == "true":
+        print("\n# SHALLOW CLONE: the history is cut off, so churn, bug fixes and coupling "
+              "are undercounted. Say so, and lean on indent, max_func and max_nest.")
     if young:
         print(f"\n# YOUNG HISTORY: {age_days:.0f} days, {n_commits} commits in the window "
               f"(thresholds {YOUNG_DAYS} days, {YOUNG_COMMITS} commits). Churn is mostly the "

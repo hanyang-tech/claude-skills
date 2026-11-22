@@ -169,6 +169,7 @@ Code changes: .eslintrc.cjs (rewrite), package.json:12 (lint script)
 Codemod: `<command>` — runs only if you approve it | none
 Moves with it: @typescript-eslint/* 6 → 8, eslint-plugin-react 7.33 → 7.37
 New install scripts: none | <packages>
+Published: <date> (<n> days ago)
 
 ## Report only (N)
 <each: what it is, why it can't be fixed here, the decision it needs>
@@ -215,10 +216,10 @@ Statuses:
 - **applied**
 - **reverted:** with the failing command and its first error line.
 - **declined:** the user said no.
-- **deferred:** approved, but not done in this run. Say why: `--no-major`, the files changed since Step 3, a dependency on a reverted batch.
+- **deferred:** approved, but not done in this run. Say why: `--no-major`, the files changed since Step 3, a dependency on a reverted batch, the version was published under a week ago, its code files have uncommitted changes.
 - **held:** someone held it back on purpose. Say where.
 - **report only**
-- **split:** a batch row that was halved. It isn't a final status; its findings each end in one of the others.
+- **split:** a note on a batch row that was halved, not a status. Its findings each end in one of the six above.
 
 Every kept finding has exactly one final status.
 

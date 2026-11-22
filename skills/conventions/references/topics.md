@@ -144,8 +144,8 @@ Every topic T1–T15 has a section.
 
 **Strength.**
 - **Established:** 80% or more of the applicable sites.
-- **Prevailing:** 60–80%.
-- **Mixed:** under 60%, or two styles each above 30%.
+- **Prevailing:** 60–80%, with no single other style above 30%.
+- **Mixed:** under 60%, or a second style above 30%. A 65/35 split is mixed: the second style is common enough that a writer will meet it.
 - Areas can differ. If `apps/web` does one thing and `apps/api` another, record a convention per area, not a mixed one.
 
 **Direction.** Count the same thing in files added in the last 90 days (from Step 2), compared with established files. If the newer files go the other way at 70% or more while the established ones hold the old style, it's a **migration**. If the history is weak, skip direction and say so.

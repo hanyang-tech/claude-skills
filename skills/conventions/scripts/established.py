@@ -30,9 +30,12 @@ SKIP_SUFFIXES = (".min.js", ".pb.go", "_pb2.py", ".g.dart", ".generated.ts", ".d
 
 
 def git(repo, *args):
-    return subprocess.run(
-        ["git", "-C", repo, *args], capture_output=True, text=True, check=True
-    ).stdout
+    try:
+        return subprocess.run(
+            ["git", "-C", repo, *args], capture_output=True, text=True, check=True
+        ).stdout
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"git {' '.join(args[:2])} failed in {repo}: {e.stderr.strip()}")
 
 
 def is_source(path):
@@ -56,10 +59,16 @@ def main():
     ap.add_argument("--top", type=int, default=5)
     ap.add_argument("--recent-days", type=int, default=90)
     a = ap.parse_args()
-    scope = a.scope.strip("/")
+
+    # git log prints paths from the repository root, so work from there even
+    # when --repo is a subdirectory, which then counts as part of the scope.
+    root = git(a.repo, "rev-parse", "--show-toplevel").strip()
+    prefix = git(a.repo, "rev-parse", "--show-prefix").strip().strip("/")
+    scope = "/".join(x for x in (prefix, a.scope.strip("/")) if x)
+    shallow = git(root, "rev-parse", "--is-shallow-repository").strip() == "true"
 
     tracked = [
-        p for p in git(a.repo, "ls-files", "--", scope or ".").splitlines()
+        p for p in git(root, "ls-files", "--", scope or ".").splitlines()
         if is_source(p)
     ]
     if not tracked:
@@ -69,8 +78,8 @@ def main():
     commits = collections.Counter()
     authors = collections.defaultdict(set)
     first = {}
-    log = git(a.repo, "log", "--no-merges", "--no-renames",
-              "--format=@%an|%at", "--name-only", "--", scope or ".")
+    log = git(root, "log", "--no-merges", "--no-renames",
+              "--format=@%aN|%at", "--name-only", "--", scope or ".")
     author, ts = None, None
     for line in log.splitlines():
         if line.startswith("@"):
@@ -105,10 +114,13 @@ def main():
         print(f"recent\t{p}\t{au}\t{c}")
 
     all_authors = set().union(*authors.values()) if authors else set()
-    if len(recent) > len(rows) / 2 or len(all_authors) < 2:
-        print(f"\n# WEAK HISTORY: {len(all_authors)} author(s), {len(recent)} of {len(rows)} "
-              "files are recent. History can't tell established code from new code; "
-              "rely on prevalence and the user's confirmation.")
+    if shallow or len(recent) > len(rows) / 2:
+        why = "shallow clone, " if shallow else ""
+        print(f"\n# WEAK HISTORY: {why}{len(all_authors)} author(s), {len(recent)} of "
+              f"{len(rows)} files are recent. History can't tell established code from "
+              "new code; rely on prevalence and the user's confirmation.")
+    elif len(all_authors) < 2:
+        print("\n# NOTE: one author. The ranking rests on commits and age alone.")
 
 
 if __name__ == "__main__":

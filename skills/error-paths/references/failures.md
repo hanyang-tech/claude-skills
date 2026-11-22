@@ -26,13 +26,14 @@ Search with ripgrep over the files the call graph reaches, and read every hit in
 | `fs` | Reading and writing files, temp files, uploads | `open\(\|\.read_text\|\.write_text\|fs\.(read\|write)\|os\.(Open\|Create\|ReadFile\|WriteFile)\|std::fs\|Files\.\|File\.(open\|read\|write)` | FS, CRASH (half-written file), EDGE (huge, empty), EXHAUST (handles), HOSTILE (paths) |
 | `proc` | Subprocesses and shell commands | `subprocess\|os\.system\|child_process\|execFile\|spawn\(\|exec\.Command\|Command::new\|ProcessBuilder\|Open3\|system\(` | TIME, non-zero exit, SHAPE (output), HOSTILE (injection), CANCEL, EXHAUST |
 | `parse` | Deserializing and converting: JSON, YAML, CSV, numbers, dates, enums | `json\.loads\|JSON\.parse\|json\.Unmarshal\|serde_json\|ObjectMapper\|yaml\.\|csv\.\|int\(\|parseInt\|Decimal\(\|strptime\|fromisoformat\|Date\.parse\|model_validate\|\.parse\(` | SHAPE, HOSTILE, EDGE, CLOCK (date strings) |
-| `auth` | Authentication and permission checks, token handling | `login_required\|permission\|authorize\|@PreAuthorize\|can\?\|jwt\.\|verify\|session\[` | 4XX (401, 403), CLOCK (expiry), HOSTILE, CACHE staleness |
+| `auth` | Authentication and permission checks, token handling | `login_required\|permission\|authorize\|@PreAuthorize\|can\?\|jwt\.\|verify\|session\[` | 4XX (401, 403), CLOCK (expiry), HOSTILE, WRONG (a stale cached permission) |
 | `clock` | Reading the time, scheduling, expiry, durations | `now\(\|utcnow\|time\.time\|Date\.now\|new Date\(\|time\.Now\|Instant\.now\|LocalDateTime\|Time\.now\|today\(` | CLOCK, ORDER, EDGE (month ends, leap days) |
 | `cache` | In-process and remote caches | `cache\|redis\|memcache\|lru_cache\|get_or_set` | CONN, TIME, WRONG (stale), RACE (stampede), EXHAUST |
 | `lock` | Mutexes, distributed locks, row locks | `Lock\(\|Mutex\|synchronized\|FOR UPDATE\|advisory\|redlock\|flock` | TIME (acquire), CRASH (lock never released), RACE, EXHAUST |
 | `input` | Anything the caller controls: body, query, headers, CLI args, env vars, uploaded files, message payloads | request models, argument parsers, `request\.`, `req\.body`, `os\.environ`, `process\.env`, `ARGV` | HOSTILE, EDGE, SHAPE |
+| `sequence` | Two or more writes to different systems in one operation | a function that writes to one system and then another: database then queue, charge then insert, file then database | PART, CRASH |
 
-A sequence of two or more writes to different systems (database then queue, charge then insert, file then database) is itself a failure point for PART and CRASH. Give it its own `FP`, located at the function that runs the sequence.
+A `sequence` is a failure point of its own, on top of the points for each write. Give it its own `FP`, located at the function that runs the sequence.
 
 ---
 

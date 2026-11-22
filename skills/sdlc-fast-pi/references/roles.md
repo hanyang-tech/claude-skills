@@ -18,7 +18,7 @@ If an agent returns its report in the reply instead, save the reply to the repor
 
 **Lanes.** Every agent inside a lane also gets the lane's **working path** (the main checkout, or the lane's worktree). Add this to its brief:
 
-> Work only in `<working path>`: read, run commands, and (if your role writes files) write there. Other directories may hold other work in progress at the same time.
+> The code you work on is in `<working path>`: read it, run commands and (if your role writes files) write there, and nowhere else in the project. Other checkouts may hold other work in progress at the same time. The files handed to you, and your report path, are in the work directory outside it; read and write those where they are.
 
 **Contract check.** Before using a report, check it against the [table at the end of this file](#contract-check). An incomplete report goes back to the agent that wrote it.
 
@@ -97,7 +97,7 @@ BLOCKED: <none | what can't be built as designed, and why>
 
 ## Reviewer
 
-**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the lane file `<dir>/iterations/<NNx>.md`, standards, the working path, the engineer's changed-file list, and the diff command (`git diff <lane base>..<round commit>` for a lane, which is the engineer's committed work only; `git diff <base>...HEAD` for the final review). Don't hand over the engineer's summary.
+**Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the lane file `<dir>/iterations/<NNx>.md`, standards, the working path, the engineer's changed-file list, and the diff command (`git diff <lane base>..<round commit>`, which is the engineer's committed work only). Don't hand over the engineer's summary.
 
 **Brief:**
 
@@ -120,6 +120,8 @@ BLOCKED: <none | what can't be built as designed, and why>
 **Delta round.** Continue the same reviewer after a fix round:
 
 > The engineer has answered your findings (replies below) and changed the code. The fix diff is `git diff <fix base>..<fix commit>` in `<working path>`. Review only that diff. First go through each of your earlier BLOCKER and MAJOR findings and say whether it is resolved. Then report new findings, but only in the fix diff or in code it affects: the callers of a function it changed, the users of a contract it changed. Don't re-review the rest of the slice; you already have. Where the engineer disputed a finding, either withdraw it and say why, or restate it with the evidence.
+
+After a lane is rebased for a merge conflict, the same text is sent with the `git range-diff` command from Phase 6 in place of the fix diff.
 
 **Output contract:**
 
@@ -151,6 +153,10 @@ ESCALATE: <none | what makes this slice need a full review>
 **Final review variant.** Same brief, on the whole branch diff, with this added:
 
 > Each slice was already reviewed on its own, some of them in parallel and some with a lighter, cheaper review. The code was written by a different model from yours, so don't assume it follows the conventions you would. Read every slice equally closely. Look for what only shows across slices: duplicated helpers written side by side, inconsistent names or error handling, leftover scaffolding and debug code, a contract one slice changed under another, a pattern followed one way in one slice and another way in the next, and criteria that no code or test covers.
+
+Its hand-over differs, because there is no single slice: `<dir>/requirements.md`, `<dir>/design.md`, `<dir>/backlog.md` for the list of slices and which had light verify, standards, the list of every `PAT-n` that any lane's plan named, and the diff command `git diff <base>...HEAD` with the base from `state.md`. There is no lane file and no changed-file list.
+
+Its output contract is the reviewer's, read for a whole branch: `PATTERNS` has a row for each pattern on that list, `CASES WALKED` and `UNTESTED CASES` cover only the paths that cross from one slice into another, and `RESOLVED FROM LAST ROUND` is `n/a`.
 
 ---
 
@@ -204,7 +210,7 @@ TEST FILES: <paths added or changed, and the number of tests added>
 
 ## Security reviewer
 
-Runs once at Release on the whole branch, unless `design.md` states the work adds no attack surface. The per-slice security check belongs to the reviewer above; this pass exists for what only shows across slices.
+Runs once at Release on the whole branch, unless `design.md` states the work adds no attack surface in a statement the architect made or the user confirmed. The per-slice security check belongs to the reviewer above; this pass exists for what only shows across slices.
 
 **Hand over:** `<dir>/requirements.md`, `<dir>/design.md`, the language references, and the diff command (`git diff <base>...HEAD`).
 
@@ -218,7 +224,7 @@ Runs once at Release on the whole branch, unless `design.md` states the work add
 >
 > Trace each suspected issue to a reachable path before reporting it, and name the path. A finding without one is a question, not a finding.
 
-**Output contract:** the reviewer's, with one line added before FINDINGS:
+**Output contract:** the reviewer's `VERDICT`, `FINDINGS` and `DESIGN ISSUES`, without `PATTERNS`, `CASES WALKED`, `UNTESTED CASES` and `RESOLVED FROM LAST ROUND`, which belong to a slice. One section is added before FINDINGS:
 
 ```
 THREAT MODEL COVERAGE:
@@ -256,7 +262,8 @@ Open the report and check it before acting on it. Each section is present, and r
 | Architect | `SECURITY CRITERIA:` and a `DESIGN:` line. In `design.md`: every section the brief lists, however short, Dependencies included, with the threat model filled in or `No new attack surface:` and the reason | Criteria coverage: each `AC-n`. Patterns and Dependencies: each component |
 | Engineer (pi) | `SUMMARY`, `CHANGED FILES` matching the wrapper's `PI_CHANGED` list, `CHECKS` with each command's result, `PATTERNS`, `BLOCKED` | `PATTERNS`: each pattern in the plan. In a fix round: a `[#n]` reply for each item sent |
 | Reviewer | `VERDICT`, `FINDINGS` each with a location and a failure scenario, `PATTERNS`, `CASES WALKED`, `UNTESTED CASES`, `DESIGN ISSUES`, `RESOLVED FROM LAST ROUND`; under light verify, `ESCALATE` too | `PATTERNS`: each pattern in the plan (in a delta round, marked as fix diff only). From round 2: each earlier BLOCKER and MAJOR in `RESOLVED FROM LAST ROUND` |
-| Security reviewer | The reviewer's, and `THREAT MODEL COVERAGE` | Each abuse case in the threat model |
+| Final reviewer | The reviewer's, with `RESOLVED FROM LAST ROUND` as `n/a` | `PATTERNS`: each pattern on the list handed over |
+| Security reviewer | `VERDICT`, `THREAT MODEL COVERAGE`, `FINDINGS` each with a location and a reachable path, `DESIGN ISSUES` | Each abuse case in the threat model |
 | Tester (pi) | `PI_CHANGED` showing test files only; `RESULT`, `CRITERIA` with the existing-or-new column, `EDGE CASES TESTED`, `UNSPECIFIED`, `COVERAGE`, `TESTS RUN`, `REGRESSIONS`, `FLAKY`, `FAILURES`, `TEST FILES` | `CRITERIA`: each criterion in the slice and each invariant the plan names |
 | Skeptic | The verdict word, and `EVIDENCE` naming the path it traced; `TO SETTLE` when the verdict is `PLAUSIBLE` | — |
 

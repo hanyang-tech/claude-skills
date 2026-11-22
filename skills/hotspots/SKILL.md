@@ -25,14 +25,17 @@ Reviews of each change only ever see new code. The code that hurts is usually ol
 
 Each step writes a file to `<work>` before the next one starts, and later steps work from those files rather than from memory.
 
-**Work directory.** `<work>` is `<scratchpad>/hotspots-<slug>/` when the session has a scratchpad, else a new temporary directory (`mktemp -d`). `<slug>` is the repository name, plus the scope directory or `paths` when given. It is never inside the user's repository.
+**Work directory.** `<work>` is `<scratchpad>/hotspots-<slug>/` when the session has a scratchpad, else a new temporary directory (`mktemp -d`). `<slug>` is the repository name, plus the scope directory (with `/` written as `-`) or `paths` when given. It is never inside the user's repository.
+
+**A work directory that is already there** is from an earlier run, and its backups and "before" numbers belong to that run. Resume it only if `steps.md` has unticked steps, `HEAD` is the commit its `1-target.md` records, and `shasum -c <work>/files.sha` passes. Otherwise leave it as it is and use a new directory with `-2`, `-3`, … added to the name, with the same suffix on the worktree and branch if this run makes them. Taking on the next hotspot after a finished run is a new run in a new directory. Say in the report where the earlier one is.
 
 ```
 <work>/
 ├── steps.md            # the step list, ticked as each file is written
 ├── 1-target.md         # repo, scope, options, where changes go, whether code may run
 ├── 2-ranking.tsv       # the script's raw output
-├── 2-ranking.md        # top ten with why, coupling, and the files chosen
+├── 2-ranking.md        # top ten with why, coupling, the files chosen, and where changes go
+├── files.sha           # a hash of each chosen and coupled file, as Step 2 found it
 ├── 3-baseline.md       # conventions docs, tools, baseline tests, coverage of the chosen files
 ├── 3-diagnosis.md      # every cost signal for every chosen file, with evidence and proposed steps
 ├── 4-verification.md   # every finding and every step, how it was checked, what became of it
@@ -42,8 +45,11 @@ Each step writes a file to `<work>` before the next one starts, and later steps 
 ├── 8-measure.md        # before and after numbers per file
 ├── 9-coverage.md       # the completeness check
 ├── report.md           # what the user gets at the end
-└── backup/             # each file before its first edit, and per step
+├── backup/<path>       # each file as it was before this run's first edit
+└── backup/step-<n>/    # each file step <n> touches, as it was just before that step
 ```
+
+In agent mode, diagnosers write `3-diagnosis-<file slug>.md` and refactorers `7-ledger-<group>.md`, merged into the files above. Coverage output goes in `<work>` too.
 
 **Step list.** Before Step 1, write `steps.md` with steps 1 to 10 and their files. If the session has a task list (TaskCreate or TodoWrite), create one task per step. Tick a step and close its task only once its file is written. After a context summary, read `steps.md` and the files in `<work>` and carry on from the first unticked step. In Step 7, carry on from the last step the ledger records.
 
@@ -73,13 +79,20 @@ Each step writes a file to `<work>` before the next one starts, and later steps 
 
 Record the repository root, the current branch and head sha, and `git status --short`.
 
-**Where changes go.** Never switch the user's branch, stash or reset. The files a plan touches are known only in Step 5, so decide there by this table.
+**Where changes go.** Never switch the user's branch, stash or reset. This is settled at the end of Step 2, as soon as the files are chosen and before anything is diagnosed, so the diagnosis, the baseline tests and the edits all work on the same text.
 
 | Situation | Changes go to |
 |---|---|
-| None of the files the plan touches has uncommitted changes | The working tree, as uncommitted changes the user can review with `git diff` |
-| Some of them have uncommitted changes | A worktree at `<repo parent>/<repo name>.worktrees/hotspots-<slug>` on a new branch `hotspots/<slug>` from `HEAD` |
+| None of the chosen files or their coupled files has uncommitted changes | The working tree, as uncommitted changes the user can review with `git diff` |
+| One of them has uncommitted changes | Ask first (see below) |
 | `--report-only` | Nowhere |
+
+**A chosen file with uncommitted changes.** A refactoring built on `HEAD` moves code around, so it won't merge cleanly with unfinished work in the same file. Tell the user which files, and ask which they want:
+- **Commit or finish those changes first,** then carry on in the working tree. The user does the commit.
+- **Leave that file out** and take the next one in the ranking.
+- **Work in a worktree** at `<repo parent>/<repo name>.worktrees/hotspots-<slug>` on a new branch `hotspots/<slug>` from `HEAD`, knowing their changes will have to be reconciled with the refactoring afterwards.
+
+With `--auto`, leave the file out and say so. In a worktree, create it now (`git worktree add -b hotspots/<slug> <path> HEAD`), and do everything after this there: reading, the baseline, coverage, tests and edits.
 
 **Running code runs whatever its author wrote.** Run tests, coverage, linters, type-checkers and complexity tools only on the user's own repository, and only with what is already installed. Never install anything. A missing coverage or complexity tool is a limit in the report, and the script's proxy stands in for it. If the repository isn't the user's own work, such as a third-party clone, ask before running anything in it.
 
@@ -109,6 +122,7 @@ For named paths, pass them at the end instead of `--scope`. From one `git log --
 Then follow Part 1 of the diagnosis reference:
 - If a real complexity tool is installed for the main language, run it on the top 30 and add its numbers. Its numbers beat the proxy, and Step 8 measures with the same tool.
 - **Young history** (the script warns under 90 days or 50 commits): churn is mostly the first build-out. Say so, and choose on complexity, longest function and bug fixes.
+- **Shallow clone** (the script warns): the history is cut off, so churn, bug fixes and coupling are undercounted. Say so, choose on complexity and longest function, and offer `git fetch --unshallow` as something the user can run.
 - For each of the top ten, write one line on why it ranks, from its numbers. A file that is high only on churn, such as a changelog-like registry, is noted as cheap.
 - Note coupled pairs that sit in different modules. Hidden coupling is a cost of both files.
 
@@ -116,7 +130,9 @@ Show the top ten as a table: rank, path, commits, bug fixes, lines, longest func
 
 With `--auto`, take the top `--top` files and say which. With named paths, skip the question.
 
-Write `2-ranking.md` in its contract, with the chosen files and how they were chosen.
+**Settle where changes go** by the table in Step 1, now that the files are known. Then record the files as they are: `shasum <chosen and coupled files> > <work>/files.sha` (`sha1sum` where there is no `shasum`), run where the changes will go.
+
+Write `2-ranking.md` in its contract, with the chosen files, how they were chosen, and where changes go.
 
 ## Step 3 — Diagnose
 
@@ -125,6 +141,7 @@ Write `2-ranking.md` in its contract, with the chosen files and how they were ch
 1. **Written rules.** If the repository has `docs/conventions.md` or `docs/patterns.md`, read them. The plan follows them. Also note `CLAUDE.md` and the formatter, linter and type-checker configs.
 2. **Tools.** Find the exact commands for the formatter, linter, type-checker, test runner and coverage tool, from the configs, package scripts, Makefile and CI.
 3. **Baseline tests.** Run the tests that cover the chosen files, and the full suite if it takes under about five minutes. Record the counts and every test that already fails. A test that fails before any edit can't count against a step.
+   - **When no tests can run** (there is no test runner, code may not be run, or the worktree can't run them without installing something), write `Baseline tests: none: <why>` and tell the user before the plan. Nothing can then check that a step kept behavior, and characterization tests can't be proven either. The run stops after the plan, as with `--report-only`, unless the user says to go on. If they do, apply only the trivial steps Step 4 names (a private rename, or moving a private function unchanged within its file), each checked by the linter and type-checker, and mark the rest deferred. A file that merely has no tests yet is not this case: Step 6 writes them.
 4. **Coverage** of each chosen file, by Part 5 of the diagnosis reference, if a coverage tool is installed. Otherwise list the tests that import the file and the public functions they call, and say it was read, not measured.
 
 **Then diagnose each chosen file** by Part 2 of the diagnosis reference:
@@ -172,7 +189,7 @@ Turn the kept steps into one ordered sequence per file, by the plan rules in Par
 
 Public API changes are B: renamed or moved exports, changed signatures, changed error types, anything another package or a user could notice. They go in their own section, each with who is affected.
 
-Decide where changes go by the table in Step 1, and write `5-plan.md`. Show the user the chosen files with their costs, the safety net needed, the steps per file (before and after excerpts for the bigger ones), the B items one by one, the report-only items, and where changes go. Then wait. The user approves all, some or none, and can drop a file or a step. Record the decision in `5-plan.md`.
+Changes go where Step 2 settled. If the plan reaches a file beyond the chosen and coupled ones, such as a caller updated by a rename or the target of a move, and that file has uncommitted changes, mark the steps that touch it deferred and say why. Write `5-plan.md`. Show the user the chosen files with their costs, the safety net needed, the steps per file (before and after excerpts for the bigger ones), the B items one by one, the report-only items, and where changes go. Then wait. The user approves all, some or none, and can drop a file or a step. Record the decision in `5-plan.md`.
 
 - **`--auto`:** go on with the P steps. List the B steps and wait for a yes on each before applying it.
 - **`--report-only`:** write `report.md` from the plan, send it, and stop. Do Step 9 for Steps 1 to 5.
@@ -200,7 +217,7 @@ Follow the applying procedure in the formats reference. For each step, in plan o
 
 After the last step, run the full suite once, and the linter and type-checker on everything touched. Then read the whole diff for behavior that slipped in: changed literals, conditions, ordering, error types, log messages or public names. Also look for comments narrating the refactor and reformatted lines nobody needed to touch. Fix or revert what you find.
 
-**Refactorers,** in agent mode. One `sonnet` agent per file or group of coupled files, each with the plan rows for its files, the formats reference, `3-baseline.md` and the repository or worktree path. A refactorer applies and checks its steps in order, reverts a failing one, and writes `<work>/7-ledger-<group>.md`. Groups that share no files and no tests run in parallel, others one after another. The driver checks each reply against its plan rows and the diff, sends gaps back, runs the full suite and merges the ledgers.
+**Refactorers,** in agent mode. One `sonnet` agent per file or group of coupled files, each with the plan rows for its files, the formats reference, `3-baseline.md` and the repository or worktree path. A refactorer applies and checks its steps in order, reverts a failing one, and writes `<work>/7-ledger-<group>.md`. Refactorers run one after another. They share one working tree, and a test run started by one would see another's half-applied step. The driver checks each reply against its plan rows and the diff, sends gaps back, runs the full suite and merges the ledgers.
 
 ## Step 8 — Measure before and after
 
@@ -225,7 +242,7 @@ Count from the files in `<work>`, not from memory. Write `9-coverage.md`:
 | Chosen files | <n> · <n> with a diagnosis | equal |
 | Cost signals | <n> files × 9 signals accounted for | all |
 | Findings | <n> in → <n> confirmed, <n> plausible, <n> dropped | in = the sum |
-| Steps | <n> proposed → <n> P, <n> B, <n> dropped · <n> with a check | every one checked |
+| Steps | <n> proposed → <n> P, <n> B, <n> N (report only), <n> dropped · <n> with a check | proposed = the sum · every one checked |
 | Skeptics | <n> non-trivial steps · <n> challenged | equal |
 | Safety net | <n> public functions touched · <n> covered before · <n> after | all covered, or a stated limit |
 | Ledger | <n> applied, <n> reverted, <n> skipped, <n> declined, <n> deferred, <n> report only | sum = steps in plan |
