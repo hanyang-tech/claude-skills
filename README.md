@@ -1,6 +1,6 @@
 # claude-skills
 
-Skills for [Claude Code](https://claude.com/claude-code) that review, clean up and strengthen code, and take work from an idea to a release-ready branch. Each skill is a folder under `skills/` with a `SKILL.md` that Claude follows and a `README.md` for people.
+Skills for [Claude Code](https://claude.com/claude-code) that review, clean up and strengthen code, take work from an idea to a release-ready branch, and sharpen the prompt you start from. Each skill is a folder under `skills/` with a `SKILL.md` that Claude follows and a `README.md` for people.
 
 ## Skills
 
@@ -32,6 +32,12 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 | [`dep-hygiene`](skills/dep-hygiene/) | Cleans up vulnerable, unused, missing, overlapping and outdated dependencies, and internal import boundaries. |
 | [`perf-pass`](skills/perf-pass/) | Benchmarks, profiles and fixes slow code, keeping only changes that measure faster with the same output. |
 
+### Prompts
+
+| Skill | What it does |
+|---|---|
+| [`prompt-improve`](skills/prompt-improve/) | Turns a rough prompt into one that stands on its own, and points out what it misses, the issues in it and the angles it doesn't take. A build idea becomes requirements, system design, implementation and end-to-end tests; a research question becomes rounds that add what is missing and connect the findings. |
+
 ## How they behave
 
 All of them:
@@ -62,6 +68,8 @@ The improve skills:
 - **Keep their work files in a scratch directory,** outside your repository.
 
 Two exceptions among the improve skills. `conventions` has no plan step: it writes `docs/conventions.md`, adds a pointer to it in an existing `CLAUDE.md`, and asks you only about the areas where the code disagrees with itself. `dep-hygiene` downloads the dependency versions in its plan once you approve it.
+
+`prompt-improve` reads, asks at most a few questions, and shows a prompt. It edits nothing, and the work the prompt describes starts only when you say so.
 
 ## Install
 
