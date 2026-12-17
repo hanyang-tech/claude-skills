@@ -26,6 +26,7 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 |---|---|
 | [`deslop`](skills/deslop/) | Finds and removes AI slop (narrating comments, defensive overkill, reinvented helpers, fake implementations) judged against the codebase's own style. |
 | [`conventions`](skills/conventions/) | Measures how the codebase is actually written and records it in `docs/conventions.md`, with counts and exemplars. |
+| [`code-style`](skills/code-style/) | Sets one coding style for a project (readable, simple, classes only where they earn it) in `AGENTS.md`, so every coding agent follows it. Then checks code against it, or fixes code that breaks it. |
 | [`test-strength`](skills/test-strength/) | Mutation-tests the code and writes tests, from the requirements, for the bugs the tests miss. |
 | [`hotspots`](skills/hotspots/) | Ranks the files that cost the most to change and refactors them in small, behavior-preserving steps. |
 | [`error-paths`](skills/error-paths/) | Tests what happens on timeouts, bad responses, partial failure, races and clock edges, and fixes the handling. |
@@ -67,7 +68,7 @@ The improve skills:
 - **Apply fixes in small batches,** with tests before and after, and revert a batch that breaks something.
 - **Keep their work files in a scratch directory,** outside your repository.
 
-Two exceptions among the improve skills. `conventions` has no plan step: it writes `docs/conventions.md`, adds a pointer to it in an existing `CLAUDE.md`, and asks you only about the areas where the code disagrees with itself. `dep-hygiene` downloads the dependency versions in its plan once you approve it.
+Three exceptions among the improve skills. `conventions` has no plan step: it writes `docs/conventions.md`, adds a pointer to it in an existing `CLAUDE.md`, and asks you only about the areas where the code disagrees with itself. `dep-hygiene` downloads the dependency versions in its plan once you approve it. `code-style` writes a marked section in `AGENTS.md` and an import line in `CLAUDE.md`, after you approve the text. It has no `--auto`, and keeps no work files beyond copies of the files it changes.
 
 `prompt-improve` reads, asks at most a few questions, and shows a prompt. It edits nothing, and the work the prompt describes starts only when you say so.
 
