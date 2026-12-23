@@ -17,6 +17,7 @@ Follow this for all new and changed code. Leave code the task doesn't touch as i
 - <errors: the one way this project does it, with a path that shows it>
 - <classes and functions: which one this project uses for what, with a path>
 - <naming, outside access, or anything else the project settled or had mixed>
+- <tests: the command that runs them, where test files go and how they are named, with a path to one that shows it>
 - <formatter and linter commands: the project's, else the language's standard formatter if it has one. "Formatting is `<command>`'s job.">
 
 **When rules conflict:** what is decided above, then what reads most easily where the code is used, then fewer parts, then less repetition.
@@ -32,22 +33,32 @@ Follow this for all new and changed code. Leave code the task doesn't touch as i
 
 **Errors and comments**
 - <rules 16 and 17>
+
+**Tests**
+- <how the rules above apply in test code: the three differences, in one line>
+- <rules 18 to 22, with the project's own way of naming a test, of building input and of writing a fake>
 <!-- code-style:end -->
 ````
 
 ## Part 2 — Wording it
 
-**At most 80 lines, markers included.** Every agent loads it in every session, and a long file is followed less closely. Most projects need 40 to 60.
+**At most 80 lines, markers included.** Every agent loads it in every session, and a long file is followed less closely. Most projects need 45 to 65.
 
 **One rule, one line or two.** Say what to do, then the test for it. Add a short piece of code only where the words alone could be read two ways. Use the project's own names in it.
 
 **Write for the project's language.** "Dataclass", not "record". In Go, don't mention inheritance. Drop a rule that can't come up.
 
-**Keep the meaning of all 17 rules.** Two that say nearly the same thing in this project can share a line. A rule the project's own style replaces is left out, and the project's version goes under "Decided for this project".
+**Keep the meaning of all 22 rules.** Two that say nearly the same thing in this project can share a line. A rule the project's own style replaces is left out, and the project's version goes under "Decided for this project".
 
 **It has to make sense alone.** Its readers don't have this skill. No rule numbers, no "see rules.md", no mention of the skill outside the markers.
 
-**A decision is something the project shows.** It comes from a written rule, or from code that does it in at least two places, and it carries a path: "Errors: raise a subclass of `AppError`; `api/errors.py` turns them into responses." A path goes in only if it exists. What one file happens to do once is left to the rules, and nothing is added to a decision that the code doesn't show. The language, the test command and the formatter line need no second place.
+**A decision is something the project shows.** It comes from a written rule, or from code that does it in at least two places, and it carries a path: "Errors: raise a subclass of `AppError`; `api/errors.py` turns them into responses." A path goes in only if it exists. What one file happens to do once is left to the rules, and nothing is added to a decision that the code doesn't show. The language, the test command, the test folder and file name pattern, the formatter line and the way a fake is written need no second place.
+
+**The tests line.** Where the project has tests, it records what they do: the command, the folder, the file name pattern, and a path to one test file that shows the shape. How a test is named, how input is built and how a fake is written go in the **Tests** group, said once.
+
+- **Named or laid out two ways:** pick one as for any other mixed style. Existing test files are not moved or renamed by setup.
+- **Test files the command doesn't run:** if the project's test command skips some existing test files, say so under "Choices I made for you", with the files. Those tests aren't protecting anything. `/code-style fix` can move them, with a yes of its own.
+- **No tests yet:** say "no tests yet", then where they will go, from `rules.md` Part 3, and the runner: the one in the project's dependencies, else the one that ships with the language. This is the one place the section may name a folder that doesn't exist yet. Give the command only if it runs today.
 
 **Keep the exception when the rule would be wrong without it.** "No boolean that switches behavior" needs "a boolean that is stored data is fine", or it gets applied to every boolean.
 
@@ -94,6 +105,7 @@ The section that is there is the project's decision, whoever wrote each line.
 
 1. Read it as it is, the user's edits included.
 2. Compare it with the project today and with the rules. Look for: a path that no longer exists, a decision the code has clearly moved away from, a rule that is missing, a line nobody could check.
+   A section with no **Tests** group and no tests line was most likely written before the rules had one. Propose the group and the tests line together, as one change ("line now: none"), after reading the project's tests as setup does. If the 80 lines can't hold it, say which lines you would shorten, and ask. If the user doesn't want it, offer one line under "Decided for this project" that says so ("Tests: no rules here, by choice"). A section with that line is not asked again.
 3. Propose each change on its own: the line now, the line proposed, and why. A rule the user removed or changed stays that way. Mention it at most once.
 4. Change only the lines the user agreed to. If nothing needs changing, say so and write nothing.
 
@@ -102,7 +114,7 @@ The section that is there is the project's decision, whoever wrote each line.
 Before showing it:
 - Each rule could be judged the same way by two people who have only the section.
 - Nothing in it contradicts a written rule of the project, or itself.
-- Every path and command in it exists.
+- Every path and command in it exists, apart from the folder named for tests that aren't written yet.
 - It is 80 lines or less.
 
 After writing it:

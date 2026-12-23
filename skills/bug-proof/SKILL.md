@@ -120,7 +120,7 @@ Follow Part 1 of the formats reference. The brief is written once, and every lat
    Find the tests that cover the changed files, and run them once in each copy. Record the commands that worked, the environment they need, and the results. `--link` points the copy at a directory git ignores, such as `node_modules` or `.venv`. Part 4 of the proof reference covers each ecosystem.
 4. **The canary:** in `tree-head`, make one changed function raise on its first line, run its covering test, and see it fail. Then restore the copy with `rerun.py reset --tree <work>/tree-head`. If the test passes, the tests are running some other copy of the code, and no result can be trusted until that is fixed.
 5. **Tests the change broke:** a covering test that passes in `tree-base` and fails in `tree-head` is a candidate with its reproduction already written. Add it to the candidates in Step 3.
-6. **One test to copy the shape of,** so reproductions look like the project's own tests.
+6. **One test to copy the shape of,** so reproductions look like the project's own tests. Where that test and the project's written rules for tests disagree, the written rules win.
 7. **The project's style rules:** where they are written (`AGENTS.md`, `CLAUDE.md`, a file either one imports, `docs/conventions.md`), and the few that bear on a test or a fix, such as how tests are named, how errors are raised and how defaults are written. Reproductions and trial changes follow them. If the project has none, say so in the brief.
 
 Without Python 3, make the copies with `git worktree add --detach` in `<work>`, run the same commands by hand, and say so in the report.
@@ -220,7 +220,7 @@ Write `7-rules.md`: the rules proposed, the answer, and what was written.
 Offer these, and don't do them unasked:
 
 - **Fix the bugs,** starting from the trial changes, as a separate task.
-- **Add the reproductions to the test suite** as regression tests, in the project's style.
+- **Add the reproductions to the test suite** as regression tests, in the project's style. Each one goes where the project's rules put a test for that code, such as a method in the module's existing test file, and takes a name that says the behavior. A `test_repro_<id>` file is only how the proof was run.
 - **Recheck after fixing** with `/bug-proof --recheck`, which costs almost nothing.
 - **Prove what wasn't attempted,** with a higher `--max` or `--level thorough`.
 - **Add the other guards** named under Prevent, such as a type, a constraint or a lint rule.

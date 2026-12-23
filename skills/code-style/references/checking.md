@@ -12,6 +12,8 @@ Leave out generated and vendored code.
 
 **Lessons from bugs.** If `AGENTS.md` also has a section between `bug-proof` markers, each rule in it is part of the yardstick. `/bug-proof` wrote those lines after a bug, and the "Why:" on each line is its reason. `rules.md` has no entry for them. With no such section, nothing changes.
 
+**A section with no Tests group** says nothing about how tests are written, so rules 18 to 22 are not applied. Say in the report that the tests were judged by the other rules only, and offer `/code-style` to add the group. If the section has a line saying the project wants no rules for tests, say nothing about it and offer nothing.
+
 **No section yet?** Say so, judge by `rules.md` together with how the surrounding code is written, and offer `/code-style` setup at the end. Don't write the section on the way. Lessons from bugs still apply when only they are there.
 
 ## Part 2 — Finding and verifying
@@ -23,6 +25,7 @@ Go through the yardstick rule by rule for every file in scope: the style section
 - **Does the project do this everywhere?** Then it is the project's style and not a finding. If the section says otherwise, the section is what's wrong: report that once, as a line to update.
 - **Is the count right?** For "one implementation", "no current use", "one caller" or "third copy", search the whole project, tests and configuration included.
 - **Is the better version better?** Write it out. If it has more parts or reads worse where it is used, drop the finding.
+- **Is it about how a test is written?** A rule about tests is broken only by a test that is there. Code with no test is never a finding under those rules. A lesson from a bug can still ask for one.
 
 **For a lesson from a bug,** four things differ:
 
@@ -57,7 +60,7 @@ If there were findings, offer to fix them. If any is against a lesson, offer `/b
 
 Do Parts 1 and 2 first, or start from a check report made in this session if the files haven't changed since.
 
-**Find the tests.** Work out the command that covers the target, and run it before any edit. Its result is the baseline. A test that fails now isn't held against a fix later. Run only the project's own commands, with what is installed.
+**Find the tests.** Work out the command that covers the target, and run it before any edit. Its result is the baseline. If a test file in the target isn't reached by the project's command, say so at the top of the plan, and run that file by itself for its baseline where the runner can. A test that fails now isn't held against a fix later. Run only the project's own commands, with what is installed.
 
 **Give each fix a kind:**
 
@@ -76,9 +79,24 @@ When unsure, it is a visible change. A name is public when something outside the
 - **A test the lesson asks for:** covered by a yes to the plan, and added as Part 5 describes. Where nothing written says what the code should do, such as where counting starts, the test records what it does now. Say so in the plan, since that may be the bug.
 - **A fix that changes what the code returns or does,** such as putting a lost filter back: a visible change that needs its own yes, since it mends a bug that nobody has proven yet. Say that `/bug-proof` can prove it first.
 
+**A fix inside a test file** is a same-behavior fix only when the tests check the same thing after it: the same calls to the code under test, the same inputs, the same expected values. These qualify:
+
+- **Renaming a test.**
+- **Splitting one test into two.** A check that followed both behaviors goes into both halves.
+- **Moving setup** into view or into a helper.
+- **Writing out an expected value that was computed,** when the value written is what the expression gives today. Evaluate the expression once to get the value, which is the one command outside the project's own that this needs. The plan shows each value, and says that it records what the code returns now, which nobody has checked against what it should return, and that the test no longer follows the constant or function it was computed from.
+
+A rename or a split can change the order tests run in. Where a test depends on that order, which is itself a finding, keep the order or say in the plan that it will fail.
+
+These need their own yes:
+
+- **Moving or renaming a test file,** or merging it into another one. The runner may stop finding it, and other people's branches touch it. For a file the runner doesn't find today, the move is what makes its tests run, so they may fail: say so. Name any empty folder or init file the move leaves behind, and remove it in the same batch.
+- **Replacing a fake with the project's real code.** The test may now fail on a bug the fake was hiding. Where the real code needs a different input to reach the same expected value, change the input, never the expected value, and name it.
+- **Anything that removes a check or a whole test, or changes what one compares.** Say what is lost. For a check on private state, the plan says which it proposes: the nearest check a caller could make, or none.
+
 **When no tests can run,** or none reach the code a fix touches, say so in the plan. A same-behavior fix that changes structure then needs its own yes too. Offer to write tests for the current behavior first. A local rename or a comment doesn't need one.
 
-**Show the plan and wait:** the fixes in order, each with its finding, its kind and what changes; what the tests cover; the visible changes one by one; the findings you suggest leaving, and why. A yes to the plan covers the same-behavior fixes only.
+**Show the plan and wait:** the fixes in order, each with its finding, its kind and what changes; what the tests cover; the visible changes and the test changes that need their own yes, one by one; the findings you suggest leaving, and why. A yes to the plan covers the same-behavior fixes only.
 
 ## Part 5 — Applying
 
@@ -97,12 +115,14 @@ Tests the user asked for first are a batch of their own, before any fix. They mu
 
 A test that a lesson asks for is a batch of its own too, whether it is a new test or a case put back into an existing one. If it fails on the code as it is, that is a bug found: put the test files back as they were, keep the test file with the failing test and its output beside the copies, and leave the code alone. From then on the bug is shown by a run, so the report says it is back and gives the failure. The fix is still a visible change and waits for its own yes. On that yes, the fix and the kept test go in together. `/bug-proof` adds what one failing test doesn't show: whether the change brought the bug in, and its cause.
 
-At the end, run the whole test suite once, and read the whole difference against the first copies. It must hold only planned changes, and it must follow the style section and the lessons itself.
+**After a batch that touched a test file,** compare what ran with the baseline. The runner's count of tests is the same, or differs exactly as the plan said (a test split in two adds one). List the test names before and after where the runner can print them. Count the checks in each changed test, across both halves where one was split: none is gone, apart from those the plan named and the user approved. A test file the runner no longer finds still ends in "OK", so a count lower than the plan said means the batch goes back.
+
+At the end, run the whole test suite once, and read the whole difference against the first copies. It must hold only planned changes, and it must follow the style section and the lessons itself, apart from the findings still waiting for a yes, which the report lists.
 
 ## Part 6 — The fix report
 
 - What changed, fix by fix, with the files.
-- Tests before and after, with the command. If some code had no tests, say which.
+- Tests before and after, with the command and the number of tests each time. If some code had no tests, say which.
 - What was put back or left alone, and why.
 - Bugs noticed and not fixed.
 - Where the copies are, and that nothing is committed.

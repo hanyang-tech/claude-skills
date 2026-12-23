@@ -27,7 +27,7 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 |---|---|
 | [`deslop`](skills/deslop/) | Finds and removes AI slop (narrating comments, defensive overkill, reinvented helpers, fake implementations) judged against the codebase's own style. |
 | [`conventions`](skills/conventions/) | Measures how the codebase is actually written and records it in `docs/conventions.md`, with counts and exemplars. |
-| [`code-style`](skills/code-style/) | Sets one coding style for a project (readable, simple, classes only where they earn it) in `AGENTS.md`, so every coding agent follows it. Then checks code against it, and against the lessons `bug-proof` recorded, or fixes code that breaks it. |
+| [`code-style`](skills/code-style/) | Sets one coding style for a project (readable, simple, classes only where they earn it, tests written one way) in `AGENTS.md`, so every coding agent follows it. Then checks code against it, and against the lessons `bug-proof` recorded, or fixes code that breaks it. |
 | [`test-strength`](skills/test-strength/) | Mutation-tests the code and writes tests, from the requirements, for the bugs the tests miss. |
 | [`hotspots`](skills/hotspots/) | Ranks the files that cost the most to change and refactors them in small, behavior-preserving steps. |
 | [`error-paths`](skills/error-paths/) | Tests what happens on timeouts, bad responses, partial failure, races and clock edges, and fixes the handling. |

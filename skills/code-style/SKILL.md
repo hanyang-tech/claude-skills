@@ -1,13 +1,13 @@
 ---
 name: code-style
-description: Give a project one coding style that every coding agent follows - readable, simple, not over-engineered, with sound object-oriented design. Setup works out the project's language and the style it already has, settles what is mixed, and writes a short style section into AGENTS.md, imported by CLAUDE.md, so agents with or without this skill write the same way. Check compares code with that style, and with the lessons from bugs that bug-proof recorded beside it, and lists where it breaks them, editing nothing. Fix plans the changes, waits for approval and applies them in small batches with tests before and after. Use when the user asks to set up, define, choose or update a coding style or style rules for a project or its agents, asks whether code follows the project's style, asks to make code follow it, or invokes /code-style (setup, check or fix, with optional paths). Not for measuring and documenting a codebase's conventions, removing AI slop, or finding what to refactor first. Commits nothing.
+description: Give a project one coding style that every coding agent follows - readable, simple, not over-engineered, with sound object-oriented design and tests written and laid out one way. Setup works out the project's language and the style it already has, settles what is mixed, and writes a short style section into AGENTS.md, imported by CLAUDE.md, so every agent writes alike. Check compares code with that style and with the lessons bug-proof recorded beside it, and lists where it breaks them, editing nothing. Fix plans the changes, waits for approval and applies them in small batches with tests before and after. Use when the user asks to set up, define, choose or update a coding style or style rules for a project or its agents, asks whether code follows the project's style, asks to make code follow it, or invokes /code-style (setup, check or fix, with optional paths). Not for documenting a codebase's conventions, removing AI slop, finding what to refactor, or judging whether tests catch bugs. Commits nothing.
 ---
 
 # Code Style
 
 Settle one coding style for a project, and put it where every coding agent reads it.
 
-The style is language agnostic in its reasons and specific in its wording. [references/rules.md](references/rules.md) holds 17 rules with the reason for each. Setup turns them into a short section in the project's `AGENTS.md`, written for the project's own language and around the decisions the project has already made. From then on the section is the style. The rules here are only where it came from.
+The style is language agnostic in its reasons and specific in its wording. [references/rules.md](references/rules.md) holds 22 rules with the reason for each, the last five about how tests are written. Setup turns them into a short section in the project's `AGENTS.md`, written for the project's own language and around the decisions the project has already made. From then on the section is the style. The rules here are only where it came from.
 
 ## Principles
 
@@ -32,7 +32,7 @@ Check and fix follow `checking.md` from here. The rest of this file is setup.
 ## Step 1 — See what is there
 
 - **The root:** the top of the repository, or the current directory when there is none.
-- **Agent files:** `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md`. Note which exist, which are links, whether `CLAUDE.md` imports `AGENTS.md`, and whether the section's markers are there. Markers mean this is an update. A section between `bug-proof` markers holds lessons from bugs and belongs to `/bug-proof`: read it, never edit it, and don't repeat its rules in the style section.
+- **Agent files:** `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md`. Note which exist, which are links, whether `CLAUDE.md` imports `AGENTS.md`, and whether the section's markers are there. Markers mean this is an update: follow `section.md` Part 4. Step 2 is still done in full, since Part 4 compares the section with the project as it is today, but only what the section doesn't cover yet is newly settled. A section between `bug-proof` markers holds lessons from bugs and belongs to `/bug-proof`: read it, never edit it, and don't repeat its rules in the style section.
 - **Written rules:** `docs/conventions.md`, `docs/patterns.md`, `CONTRIBUTING.md`, style rules inside the agent files, and the formatter and linter configs.
 - **The language and its version,** from the manifest and the source files.
 
@@ -42,6 +42,8 @@ Check and fix follow `checking.md` from here. The rest of this file is setup.
 
 Read 8 to 12 source files, or all of them in a small project. Prefer files that have been changed often and over a long time, since they show what the project settled on, and cover each main area. Leave out generated and vendored code, and code the written rules call legacy.
 
+Read 3 to 5 test files as well, from different areas, and list the test folders and file names across the project.
+
 For each of these, note what the code does, with a path:
 
 - Classes and functions: which is used for what. How data with no rules is held.
@@ -49,6 +51,7 @@ For each of these, note what the code does, with a path:
 - Access to the outside: how the database, the network and the clock reach the code that uses them.
 - Names: the domain's words, and the patterns for files, functions and types.
 - Comments and docs: where they are written and where not.
+- Tests: the command that runs them, where the files are and how they are named, how a test is named, how input is built (inline, builders, fixtures), and what is replaced by a fake and with what. If there are none, note that.
 
 Then settle each one. Where the answer isn't obvious from the files you read, search the rest of the code before deciding.
 

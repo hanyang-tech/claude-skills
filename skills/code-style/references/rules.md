@@ -1,8 +1,8 @@
 # The rules
 
-Part 1 is how to use the rules. Part 2 is the 17 rules. Part 3 is what changes from language to language.
+Part 1 is how to use the rules. Part 2 is the 22 rules. Part 3 is what changes from language to language.
 
-The style in one sentence: code a person can read once and change safely, with no more parts than today's need asks for, and with classes that protect their own rules.
+The style in one sentence: code a person can read once and change safely, with no more parts than today's need asks for, with classes that protect their own rules, and with tests that say what the code promises.
 
 ## Part 1 — Using them
 
@@ -19,7 +19,7 @@ So a little repetition beats an abstraction that has to be looked up, and a plai
 
 **A rule is broken only when its "Broken when" is true** and none of its exceptions apply. A feeling that code could be nicer is not a finding.
 
-**Left out on purpose:** formatting, import order and anything else a formatter or linter settles.
+**Left out on purpose:** formatting, import order and anything else a formatter or linter settles. Also which code needs a test, and how many: rules 18 to 22 are about how a test is written, and never about whether one is missing.
 
 ## Part 2 — The rules
 
@@ -116,6 +116,37 @@ So a little repetition beats an abstraction that has to be looked up, and a plai
 - Broken when: a comment restates the line below it, or a surprising choice has no comment.
 - Not when: the project documents its public functions. Follow that.
 
+### Tests
+
+Rules 1 to 17 hold in test code too, with three differences. Repeated setup is fine when it lets a test be read alone, so rule 9 gives way to rule 20. A test helper or builder with one caller is fine when it hides setup that doesn't matter to the test. A fake may break rule 12, since it exists to be put into any state.
+
+Where test files go and how they are named is the project's decision. Part 3 has the usual place for each language.
+
+**18. One behavior per test, named for it.** The name says the situation and the result: `test_refund_leaves_out_shipped_lines`.
+- Why: when a test fails, its name is the first thing read, and often the only thing.
+- Broken when: a name gives only the function or a number (`test_refund`, `test_2`), a name says something the test doesn't check, or one test checks unrelated behaviors, so the first failure hides the rest.
+- Not when: several checks describe one result, or the cases of one behavior sit in a table or a parametrized test, each with a name of its own.
+
+**19. Test what a caller can see.** Call the code the way its users do, and check what comes back or what changes for them.
+- Why: a test tied to how the code works inside breaks on every refactor and passes on a wrong result.
+- Broken when: a test reads or sets private state, checks which internal functions were called or in what order, or exists only to run code without checking a result.
+- Not when: the call to the outside world is the behavior, such as an email that is sent. Check that call at the edge.
+
+**20. Input and expected value in view.** A reader sees what goes in and what should come out without opening another file. The expected value is written out.
+- Why: a test is the nearest thing to a written promise. One that hides its input, or works out its answer the way the code does, promises nothing.
+- Broken when: the expected value is computed with the same formula as the code, the value that decides the result sits in a shared fixture or a file far from the test, or a condition or loop decides what gets checked.
+- Not when: setup that doesn't affect the result is in a helper, a builder or a fixture. That is where it belongs.
+
+**21. Fake only the outside world.** Replace the database, the network, the clock and files, which rule 15 keeps at the edge. Use the project's own code as it is.
+- Why: a test that replaces the project's own code checks the replacement, and keeps passing when the real code breaks.
+- Broken when: a test replaces one of the project's own classes or functions, or part of the thing it tests, or a fake answers in a way the real thing never would.
+- Not when: the real one is slow or gives a different answer each run, and the test says so.
+
+**22. Every test runs alone.** Each test builds what it needs and leaves nothing behind.
+- Why: a test that needs another to run first fails for no visible reason when the order changes or it is run by itself.
+- Broken when: a test passes only after another one ran, tests share data that one of them changes, or a test leaves files, rows or settings behind.
+- Not when: something costly is built once and only read by the tests that share it.
+
 ## Part 3 — What changes by language
 
 The reasons hold in every language. What the rule looks like in code doesn't. Use the row that fits when wording a rule for a project, and check the project's language version before naming a feature.
@@ -132,3 +163,18 @@ The reasons hold in every language. What the rule looks like in code doesn't. Us
 | **Functional languages** | Rules 11 to 14 become: make invalid values impossible to build, and keep functions beside the type they work on. |
 
 For a language that isn't here, keep the reasons and ask what its own standard library does.
+
+**Where tests usually go.** Use this for a project that has no tests yet. A project that has tests follows its own layout.
+
+| Language | The usual place and names |
+|---|---|
+| **Python** | A `tests/` folder that mirrors the package, one `test_<module>.py` for each module. Functions under pytest, `TestCase` classes under unittest: use the runner the project has, and unittest when it has none, since it needs no install. |
+| **TypeScript, JavaScript** | `<name>.test.ts` beside the source file, or in a `__tests__` folder next to it. `describe` names the unit, and each `it` reads as a sentence. |
+| **Go** | `<name>_test.go` beside the source, in the same package. A table of named cases run with `t.Run` is the usual form, and each case is one behavior for rule 18. |
+| **Java, Kotlin** | `src/test/` mirroring `src/main/`, one `<Class>Test` for each class. |
+| **C#** | A `<Project>.Tests` project that mirrors the namespaces, one `<Class>Tests` for each class. |
+| **Swift** | A `Tests/<Module>Tests/` folder, one `<Type>Tests` for each type. |
+| **Ruby** | `spec/` mirroring `lib/` or `app/`, one `<name>_spec.rb` for each file. `describe` and `it` read as a sentence. With Minitest: `test/` and `<name>_test.rb`. |
+| **Rust** | Unit tests in a `#[cfg(test)] mod tests` at the end of the file they test. Tests of the public API in `tests/`. |
+
+Tests that cross several modules, such as end-to-end tests, get a folder of their own, named for what they are.

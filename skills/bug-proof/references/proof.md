@@ -192,7 +192,7 @@ Why the author wrote it is a reading of the evidence. Begin that part with "Like
 
 **Prevention** has two parts, and both are required:
 
-- **The test:** the reproduction, as a regression test. It fails now and passes with the trial change, and the script has shown both.
+- **The test:** the reproduction, as a regression test. It fails now and passes with the trial change, and the script has shown both. Name where it belongs in the suite by the project's own layout, such as the module's existing test file, and the name it would take there.
 - **The guard** against this kind of bug, the strongest that fits:
   1. **Make it impossible:** a type, one place for the rule, a constraint in the database.
   2. **Make it caught:** a test at the boundary, a lint rule, an assertion.
