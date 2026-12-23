@@ -8,7 +8,7 @@ Measures whether your tests would catch bugs in the code, by planting small bugs
 - "Run mutation testing on this branch / PR / these files."
 - Coverage is high but you don't trust the assertions.
 - You want tests added for the behavior nothing actually checks.
-- Not for: cleaning up weak or sloppy tests (use [`deslop`](../deslop/) with `--families TEST`), or reviewing a diff for bugs (use [`pr-review`](../pr-review/) or [`deep-review`](../deep-review/)).
+- Not for: cleaning up weak or sloppy tests (use [`deslop`](../deslop/) with `--families TEST`), or finding the bugs in a diff (use [`bug-proof`](../bug-proof/), [`pr-review`](../pr-review/) or [`deep-review`](../deep-review/)).
 
 ## Usage
 

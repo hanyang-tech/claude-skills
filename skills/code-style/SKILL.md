@@ -1,6 +1,6 @@
 ---
 name: code-style
-description: Give a project one coding style that every coding agent follows - readable, simple, not over-engineered, with sound object-oriented design. Setup works out the project's language and the style it already has, settles what is mixed, and writes a short style section into AGENTS.md, imported by CLAUDE.md, so agents with or without this skill write the same way. Check compares code with that style and lists where it breaks it, editing nothing. Fix plans the changes, waits for approval and applies them in small batches with tests before and after. Use when the user asks to set up, define, choose or update a coding style or style rules for a project or its agents, asks whether code follows the project's style, asks to make code follow it, or invokes /code-style (setup, check or fix, with optional paths). Not for measuring and documenting a codebase's conventions, removing AI slop, or finding what to refactor first. Commits nothing.
+description: Give a project one coding style that every coding agent follows - readable, simple, not over-engineered, with sound object-oriented design. Setup works out the project's language and the style it already has, settles what is mixed, and writes a short style section into AGENTS.md, imported by CLAUDE.md, so agents with or without this skill write the same way. Check compares code with that style, and with the lessons from bugs that bug-proof recorded beside it, and lists where it breaks them, editing nothing. Fix plans the changes, waits for approval and applies them in small batches with tests before and after. Use when the user asks to set up, define, choose or update a coding style or style rules for a project or its agents, asks whether code follows the project's style, asks to make code follow it, or invokes /code-style (setup, check or fix, with optional paths). Not for measuring and documenting a codebase's conventions, removing AI slop, or finding what to refactor first. Commits nothing.
 ---
 
 # Code Style
@@ -32,7 +32,7 @@ Check and fix follow `checking.md` from here. The rest of this file is setup.
 ## Step 1 — See what is there
 
 - **The root:** the top of the repository, or the current directory when there is none.
-- **Agent files:** `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md`. Note which exist, which are links, whether `CLAUDE.md` imports `AGENTS.md`, and whether the section's markers are there. Markers mean this is an update.
+- **Agent files:** `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md`. Note which exist, which are links, whether `CLAUDE.md` imports `AGENTS.md`, and whether the section's markers are there. Markers mean this is an update. A section between `bug-proof` markers holds lessons from bugs and belongs to `/bug-proof`: read it, never edit it, and don't repeat its rules in the style section.
 - **Written rules:** `docs/conventions.md`, `docs/patterns.md`, `CONTRIBUTING.md`, style rules inside the agent files, and the formatter and linter configs.
 - **The language and its version,** from the manifest and the source files.
 

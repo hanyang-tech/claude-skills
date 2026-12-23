@@ -21,7 +21,7 @@ Gives a project one coding style that every coding agent follows: readable, simp
 | Mode | What it does |
 |---|---|
 | *(none)* | Sets up the style, or updates the section that is there |
-| `check` | Lists where code breaks the style. Edits nothing |
+| `check` | Lists where code breaks the style, or a lesson from a bug that [`bug-proof`](../bug-proof/) added to `AGENTS.md`. Edits nothing |
 | `fix` | Plans the changes, waits for your yes, and applies them with tests before and after |
 
 Without paths, `check` and `fix` take your uncommitted changes, else the current branch, else the last commit.
@@ -68,7 +68,7 @@ An agent needs only `AGENTS.md` to follow the style. To run the skill itself fro
 ## What you get
 
 - A marked section of at most 80 lines in `AGENTS.md`, and the import line in `CLAUDE.md`. Either file is created if it isn't there.
-- From `check`, a list of findings, each with its line, the rule, why it matters there and the better version.
+- From `check`, a list of findings, each with its line, the rule, why it matters there and the better version. If `AGENTS.md` has a "Lessons from bugs" section from [`bug-proof`](../bug-proof/), the code is checked against those rules too, and a finding there says that the bug may be back.
 - From `fix`, uncommitted changes, test results before and after, and copies of the files as they were, kept outside the project.
 
 ## Safety
@@ -80,6 +80,7 @@ An agent needs only `AGENTS.md` to follow the style. To run the skill itself fro
 - A fix that others could notice, such as a public name or an error, needs its own yes. Without tests, so does any change to structure.
 - A fix that breaks a test is put back.
 - Bugs it notices are reported, not fixed.
+- It reads the lessons section and never edits it. A test added for a lesson that fails on your code is reported as a bug found, and the code is left alone.
 
 ## Files
 
@@ -92,6 +93,7 @@ An agent needs only `AGENTS.md` to follow the style. To run the skill itself fro
 
 ## Related skills
 
+- [`bug-proof`](../bug-proof/) - proves bugs by running them, and adds a rule per kind of bug to `AGENTS.md`. `check` reads those rules.
 - [`conventions`](../conventions/) - records in detail how the codebase is written. When its document exists, setup follows it and points to it.
 - [`deslop`](../deslop/) - removes what generated code leaves behind.
 - [`hotspots`](../hotspots/) - finds the old code worth refactoring, from the history.

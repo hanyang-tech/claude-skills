@@ -19,6 +19,7 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 | [`deep-review`](skills/deep-review/) | Reconstructs a change's intent, reviews it through independent lenses, and reports only verified bugs and risks. |
 | [`pr-review`](skills/pr-review/) | Works out what a PR does from the code, then asks: could it be simpler, which cases does it miss, does it fit the codebase? |
 | [`guided-review`](skills/guided-review/) | Guides you through reviewing a change unit by unit, most important first, so you read every hunk and see the problems in it. |
+| [`bug-proof`](skills/bug-proof/) | Finds the bugs in a change and reports only those proven by a reproduction that ran, each with its cause, the lines to fix and how to prevent it. Then proposes rules for `AGENTS.md` so the same kind isn't written again. |
 
 ### Improve
 
@@ -26,7 +27,7 @@ Skills for [Claude Code](https://claude.com/claude-code) that review, clean up a
 |---|---|
 | [`deslop`](skills/deslop/) | Finds and removes AI slop (narrating comments, defensive overkill, reinvented helpers, fake implementations) judged against the codebase's own style. |
 | [`conventions`](skills/conventions/) | Measures how the codebase is actually written and records it in `docs/conventions.md`, with counts and exemplars. |
-| [`code-style`](skills/code-style/) | Sets one coding style for a project (readable, simple, classes only where they earn it) in `AGENTS.md`, so every coding agent follows it. Then checks code against it, or fixes code that breaks it. |
+| [`code-style`](skills/code-style/) | Sets one coding style for a project (readable, simple, classes only where they earn it) in `AGENTS.md`, so every coding agent follows it. Then checks code against it, and against the lessons `bug-proof` recorded, or fixes code that breaks it. |
 | [`test-strength`](skills/test-strength/) | Mutation-tests the code and writes tests, from the requirements, for the bugs the tests miss. |
 | [`hotspots`](skills/hotspots/) | Ranks the files that cost the most to change and refactors them in small, behavior-preserving steps. |
 | [`error-paths`](skills/error-paths/) | Tests what happens on timeouts, bad responses, partial failure, races and clock edges, and fixes the handling. |
@@ -54,11 +55,13 @@ The build skills (`sdlc-loop`, `sdlc-fast`, `sdlc-fast-pi`):
 - **Pause for your approval** of the requirements and of the design. `--auto` skips those two pauses and records the assumptions it made.
 - **Keep their work files in the repository,** under `docs/sdlc/<slug>/`, left out of commits until you say otherwise.
 
-The review skills (`deep-review`, `pr-review`, `guided-review`):
+The review skills (`deep-review`, `pr-review`, `guided-review`, `bug-proof`):
 
 - **Are read-only.** They edit nothing, and never switch your branch or stash.
 - **Verify every finding** against the code before reporting it.
 - **Keep their work files in a scratch directory,** outside your repository.
+
+One exception among the review skills. `bug-proof` runs code: it writes a test for each suspected bug and runs it in copies of your code inside its scratch directory, before and after the change. Your code is still only read. At the end it proposes rules for `AGENTS.md`, one per kind of bug found, and adds them only after you say yes.
 
 The improve skills:
 

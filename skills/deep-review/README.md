@@ -8,7 +8,7 @@ A careful review of a code change. It first works out what the change is meant t
 - "Look over this PR carefully; I want bugs, not style nits."
 - You are about to merge something that touches auth, payments, migrations, public APIs or data deletion.
 - You have a ticket or requirements and want the change checked against them, not just against itself.
-- Not for: a PR review that centres on "could this be simpler" and "does it match our patterns" (use [`pr-review`](../pr-review/)), or reading a change yourself with a guide (use [`guided-review`](../guided-review/)).
+- Not for: a PR review that centres on "could this be simpler" and "does it match our patterns" (use [`pr-review`](../pr-review/)), reading a change yourself with a guide (use [`guided-review`](../guided-review/)), or a list of only the bugs that were reproduced by running them (use [`bug-proof`](../bug-proof/)).
 
 ## Usage
 
